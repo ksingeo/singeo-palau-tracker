@@ -6,7 +6,7 @@ import * as P from "./panels2.js";
 import { aircraftTip, gfwEventTip, gfwLabel, quakeTip, SHIP_CATEGORIES, shipTip, shipVar } from "./tips.js";
 import {
   ago, clear, compass, cssVar, fetchJSON, fmt, h, haversineKm, initTooltips, kmToNm, palauTime, pill,
-  registerTip, ROR, setTip, store, tt, utcTime, when,
+  registerTip, ROR, setTip, store, tt, u, utcTime, when, mphText, miText, hPaToInHg, mToFt, toF, dF,
 } from "./util.js";
 
 const $ = (id) => document.getElementById(id);
@@ -80,9 +80,9 @@ function setupLegend() {
   const el = $("mapLegend");
   const sw = (v) => h("span", { class: "sw", style: { background: cssVar(v) } });
   SHIP_CATEGORIES.forEach((c) => el.append(h("span", { class: "key", tip: tt({ title: `${c} vessels`, text: c === "Government & military" ? "Drawn as diamonds: military, law enforcement, search and rescue, medical and other state vessels." : "Arrow = under way (points along the course), dot = stopped. Faded = no report in the last hour. Gold ring = flagged on the watch list." }) }, sw(shipVar(c)), c)));
-  el.append(h("span", { class: "key", tip: tt({ title: "Aircraft", text: "Plane icons point along the aircraft's track. Red = military (ADS-B database flag). Faded = outside 250 NM of Palau." }) }, "✈ Aircraft"));
-  el.append(h("span", { class: "key", tip: tt({ title: "Earthquake depth", text: "Orange: shallow (< 70 km), gold: intermediate (70–300 km), blue: deep (> 300 km). Size grows with magnitude." }) }, sw("--s2"), sw("--s4"), sw("--s1"), "Quakes by depth"));
-  el.append(h("span", { class: "key", tip: tt({ title: "Boundaries", text: "Solid blue: EEZ (200 NM). Dashed blue: 12 NM territorial sea. Dashed orange: provisional median lines with the Philippines and Indonesia (not settled). Green: treaty boundary with FSM." }) }, h("span", { class: "ln", style: { borderColor: cssVar("--accent") } }), "EEZ", h("span", { class: "ln dash", style: { borderColor: cssVar("--s2") } }), "Unsettled boundary"));
+  el.append(h("span", { class: "key", tip: tt({ title: "Aircraft", text: "Plane icons point along the aircraft's track. Red = military (ADS-B database flag). Faded = more than 288 mi (250 nautical miles) from Palau." }) }, "✈ Aircraft"));
+  el.append(h("span", { class: "key", tip: tt({ title: "Earthquake depth", text: "Orange: shallow (< 43 mi deep), gold: intermediate (43–186 mi), blue: deep (> 186 mi). Size grows with magnitude." }) }, sw("--s2"), sw("--s4"), sw("--s1"), "Quakes by depth"));
+  el.append(h("span", { class: "key", tip: tt({ title: "Boundaries", text: "Solid blue: EEZ (200 nautical miles ≈ 230 mi). Dashed blue: 12-nautical-mile (13.8 mi) territorial sea. Dashed orange: provisional median lines with the Philippines and Indonesia (not settled). Green: treaty boundary with FSM." }) }, h("span", { class: "ln", style: { borderColor: cssVar("--accent") } }), "EEZ", h("span", { class: "ln dash", style: { borderColor: cssVar("--s2") } }), "Unsettled boundary"));
 }
 
 /* ================================================================= loading */
@@ -159,8 +159,8 @@ function renderShips() {
       h("span", { class: "ico" }, h("span", { style: { width: "10px", height: "10px", borderRadius: s.category === "Government & military" ? "2px" : "50%", background: c, display: "inline-block", outline: s.watch?.length ? `2px solid ${cssVar("--warning")}` : null, outlineOffset: "2px", opacity: s.age_h > 1 ? 0.5 : 1 } })),
       h("div", { style: { minWidth: 0 } },
         h("div", { class: "title" }, s.name || `MMSI ${s.mmsi}`, s.watch?.length ? " ⚠" : ""),
-        h("div", { class: "meta" }, [s.type_label || s.category, s.flag, s.sog != null ? `${fmt(s.sog, 1)} kn` : null, s.destination ? `→ ${s.destination}` : null].filter(Boolean).join(" · "))),
-      h("div", { class: "right" }, s.dist_koror_nm != null ? `${fmt(s.dist_koror_nm)} NM` : "", h("br"), ago(s.last_pos), " ",
+        h("div", { class: "meta" }, [s.type_label || s.category, s.flag, s.sog != null ? u.kn(s.sog, 1) : null, s.destination ? `→ ${s.destination}` : null].filter(Boolean).join(" · "))),
+      h("div", { class: "right" }, s.dist_koror_nm != null ? u.nm(s.dist_koror_nm) : "", h("br"), ago(s.last_pos), " ",
         h("a", { href: `https://www.marinetraffic.com/en/ais/details/ships/mmsi:${s.mmsi}`, target: "_blank", rel: "noopener", tip: tt({ text: "Open this vessel on MarineTraffic" }), onclick: (e) => e.stopPropagation() }, "↗")));
     setTip(row, () => shipTip(s));
     box.append(row);
@@ -187,8 +187,8 @@ function renderFlights() {
       const row = h("div", { class: "row", tabindex: 0, onclick: () => M.focus(`ac:${f.hex}`) },
         h("span", { class: "ico" }, f.landed_ror ? "🛬" : f.inbound_ror ? "⬇" : "✈"),
         h("div", { style: { minWidth: 0 } }, h("div", { class: "title" }, f.callsign || f.reg || f.hex), h("div", { class: "meta" }, [f.desc || f.type, f.operator].filter(Boolean).join(" · ") || "Unknown type")),
-        h("div", { class: "right" }, `${fmt(f.min_dist_nm)} NM`, h("br"), ago(f.last_seen)));
-      setTip(row, () => tt({ title: f.callsign || f.reg || f.hex, sub: [f.desc || f.type, f.operator, f.reg].filter(Boolean).join(" · "), rows: [["First seen", when(f.first_seen)], ["Last seen", when(f.last_seen)], ["Closest to ROR", `${fmt(f.min_dist_nm)} NM`], ["Highest altitude", f.max_alt_ft ? `${fmt(f.max_alt_ft)} ft` : null], ["Landed at ROR", f.landed_ror ? "Yes (seen on the ground near the airport)" : null], ["Heading for ROR", f.inbound_ror ? "Yes, at some point" : null], ["Military", f.military ? "Yes" : null], ["ICAO hex", f.hex]] }));
+        h("div", { class: "right" }, u.nm(f.min_dist_nm), h("br"), ago(f.last_seen)));
+      setTip(row, () => tt({ title: f.callsign || f.reg || f.hex, sub: [f.desc || f.type, f.operator, f.reg].filter(Boolean).join(" · "), rows: [["First seen", when(f.first_seen)], ["Last seen", when(f.last_seen)], ["Closest to ROR", u.nm(f.min_dist_nm)], ["Highest altitude", f.max_alt_ft ? `${fmt(f.max_alt_ft)} ft` : null], ["Landed at ROR", f.landed_ror ? "Yes (seen on the ground near the airport)" : null], ["Heading for ROR", f.inbound_ror ? "Yes, at some point" : null], ["Military", f.military ? "Yes" : null], ["ICAO hex", f.hex]] }));
       box.append(row);
     });
   } else {
@@ -198,8 +198,8 @@ function renderFlights() {
       const row = h("div", { class: "row", tabindex: 0, onclick: () => M.focus(`ac:${a.hex}`) },
         h("span", { class: "ico", style: { color: a.military ? cssVar("--s8") : null } }, a.inbound_ror ? "⬇" : a.on_ground ? "▭" : "✈"),
         h("div", { style: { minWidth: 0 } }, h("div", { class: "title" }, a.callsign || a.reg || a.hex, a.military ? " · MIL" : ""),
-          h("div", { class: "meta" }, [a.desc || a.type, a.on_ground ? "on ground" : a.alt_ft != null ? `${fmt(a.alt_ft)} ft` : null, a.gs_kt != null ? `${fmt(a.gs_kt)} kn` : null].filter(Boolean).join(" · "))),
-        h("div", { class: "right" }, `${fmt(a.dist_ror_nm)} NM`, h("br"),
+          h("div", { class: "meta" }, [a.desc || a.type, a.on_ground ? "on ground" : a.alt_ft != null ? `${fmt(a.alt_ft)} ft` : null, a.gs_kt != null ? u.kn(a.gs_kt) : null].filter(Boolean).join(" · "))),
+        h("div", { class: "right" }, u.nm(a.dist_ror_nm), h("br"),
           h("a", { href: `https://globe.adsb.lol/?icao=${a.hex}`, target: "_blank", rel: "noopener", tip: tt({ text: "Open on the adsb.lol live globe" }), onclick: (e) => e.stopPropagation() }, "↗")));
       setTip(row, () => aircraftTip(a));
       box.append(row);
@@ -324,17 +324,17 @@ const wmo = (c) => WMO[c] || ["🌡️", `Code ${c}`];
 async function loadWeather() {
   const [lat, lon] = WEATHER.point, [mlat, mlon] = WEATHER.marinePoint;
   try {
-    state.wx = await fetchJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,pressure_msl,uv_index&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,wind_speed_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,uv_index_max,sunrise,sunset&timezone=Pacific%2FPalau&forecast_days=7&wind_speed_unit=kn`);
+    state.wx = await fetchJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,pressure_msl,uv_index&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,wind_speed_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,uv_index_max,sunrise,sunset&timezone=Pacific%2FPalau&forecast_days=7&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch`);
     clientStatus("wx", "Weather (Open-Meteo)", true, `Current conditions ${state.wx.current?.time} Palau`);
   } catch (e) { clientStatus("wx", "Weather (Open-Meteo)", false, e.message); }
   try {
-    state.marine = await fetchJSON(`https://marine-api.open-meteo.com/v1/marine?latitude=${mlat}&longitude=${mlon}&current=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,wind_wave_height,sea_surface_temperature,ocean_current_velocity,ocean_current_direction&hourly=wave_height,swell_wave_height,wave_period&timezone=Pacific%2FPalau&forecast_days=7`);
+    state.marine = await fetchJSON(`https://marine-api.open-meteo.com/v1/marine?latitude=${mlat}&longitude=${mlon}&current=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,wind_wave_height,sea_surface_temperature,ocean_current_velocity,ocean_current_direction&hourly=wave_height,swell_wave_height,wave_period&timezone=Pacific%2FPalau&forecast_days=7&length_unit=imperial&temperature_unit=fahrenheit&wind_speed_unit=mph`);
     clientStatus("marine", "Sea state (Open-Meteo Marine)", true, "Waves, swell and SST loaded");
   } catch (e) { clientStatus("marine", "Sea state (Open-Meteo Marine)", false, e.message); }
 }
 async function loadTides() {
   const d = new Date(), ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}${String(d.getUTCDate()).padStart(2, "0")}`;
-  const base = `https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?station=${WEATHER.tideStation}&product=predictions&datum=MLLW&units=metric&time_zone=gmt&format=json&begin_date=${ymd}&range=72`;
+  const base = `https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?station=${WEATHER.tideStation}&product=predictions&datum=MLLW&units=english&time_zone=gmt&format=json&begin_date=${ymd}&range=72`;
   try {
     const [hourly, hilo] = await Promise.all([fetchJSON(`${base}&interval=h`), fetchJSON(`${base}&interval=hilo`)]);
     state.tides = { hourly: hourly.predictions || [], hilo: hilo.predictions || [] };
@@ -349,17 +349,17 @@ function renderWeather() {
   const c = wx.current, [ico, label] = wmo(c.weather_code);
   const stat = (l, v, tip) => h("div", { class: "wx-stat", tip: tt(tip) }, h("div", { class: "l" }, l), h("div", { class: "v" }, v));
   now.append(
-    stat("Now", [ico, " ", fmt(c.temperature_2m, 1), h("small", null, " °C")], { title: `${label}, ${fmt(c.temperature_2m, 1)} °C`, rows: [["Feels like", `${fmt(c.apparent_temperature, 1)} °C`], ["Cloud cover", `${c.cloud_cover}%`], ["Observed", `${c.time.replace("T", " ")} Palau`]], foot: "Open-Meteo model analysis for Koror" }),
-    stat("Humidity", [fmt(c.relative_humidity_2m), h("small", null, " %")], { title: "Relative humidity", text: "Above ~75% combined with 30 °C+ makes the heat index climb quickly." }),
-    stat("Wind", [fmt(c.wind_speed_10m), h("small", null, ` kn ${compass(c.wind_direction_10m).split(" ")[1]}`)], { title: "Wind at 10 m", rows: [["Speed", `${fmt(c.wind_speed_10m, 1)} kn`], ["Gusts", `${fmt(c.wind_gusts_10m, 1)} kn`], ["From", compass(c.wind_direction_10m)]], foot: "Small-craft advisories usually start around 20–25 kn sustained." }),
-    stat("Rain now", [fmt(c.precipitation, 1), h("small", null, " mm")], { title: "Precipitation in the last 15 minutes", text: "Koror averages well over 3,500 mm of rain a year; showers are frequent and brief." }),
-    stat("Pressure", [fmt(c.pressure_msl), h("small", null, " hPa")], { title: "Sea-level pressure", text: "A steady fall below ~1005 hPa can signal a developing tropical system nearby." }),
+    stat("Now", [ico, " ", fmt(c.temperature_2m, 0), h("small", null, " °F")], { title: `${label}, ${fmt(c.temperature_2m, 1)} °F`, rows: [["Feels like", `${fmt(c.apparent_temperature, 1)} °F`], ["Cloud cover", `${c.cloud_cover}%`], ["Observed", `${c.time.replace("T", " ")} Palau`]], foot: "Open-Meteo model analysis for Koror" }),
+    stat("Humidity", [fmt(c.relative_humidity_2m), h("small", null, " %")], { title: "Relative humidity", text: "Above ~75% combined with 86 °F+ makes the heat index climb quickly." }),
+    stat("Wind", [fmt(c.wind_speed_10m), h("small", null, ` mph ${compass(c.wind_direction_10m).split(" ")[1]}`)], { title: "Wind at 33 ft", rows: [["Speed", `${fmt(c.wind_speed_10m, 1)} mph`], ["Gusts", `${fmt(c.wind_gusts_10m, 1)} mph`], ["From", compass(c.wind_direction_10m)]], foot: "Small-craft advisories usually start around 23–29 mph sustained." }),
+    stat("Rain now", [fmt(c.precipitation, 2), h("small", null, " in")], { title: "Precipitation in the last 15 minutes", text: "Koror averages well over 135 inches of rain a year; showers are frequent and brief." }),
+    stat("Pressure", [fmt(hPaToInHg(c.pressure_msl), 2), h("small", null, " inHg")], { title: "Sea-level pressure", text: "A steady fall below ~29.68 inHg can signal a developing tropical system nearby." }),
     stat("UV index", fmt(c.uv_index, 1), { title: "UV index", text: "8–10 is very high, 11+ is extreme. Near the equator the midday UV index is often 10+." }),
   );
   if (mar?.current) {
     const m = mar.current;
-    now.append(stat("Waves", [fmt(m.wave_height, 1), h("small", null, " m")], { title: "Significant wave height", rows: [["From", compass(m.wave_direction)], ["Period", `${fmt(m.wave_period, 1)} s`], ["Swell", `${fmt(m.swell_wave_height, 1)} m from ${compass(m.swell_wave_direction)}, ${fmt(m.swell_wave_period, 1)} s`], ["Wind waves", `${fmt(m.wind_wave_height, 1)} m`], ["Current", m.ocean_current_velocity != null ? `${fmt(m.ocean_current_velocity, 1)} km/h toward ${compass(m.ocean_current_direction)}` : null]], foot: `Open water west of Malakal (${WEATHER.marinePoint.join(", ")})` }),
-      stat("Sea temp", [fmt(m.sea_surface_temperature, 1), h("small", null, " °C")], { title: "Sea surface temperature", text: "Model SST off Koror. See Ocean & coral health for the NOAA satellite record and bleaching threshold." }));
+    now.append(stat("Waves", [fmt(m.wave_height, 1), h("small", null, " ft")], { title: "Significant wave height", rows: [["From", compass(m.wave_direction)], ["Period", `${fmt(m.wave_period, 1)} s`], ["Swell", `${fmt(m.swell_wave_height, 1)} ft from ${compass(m.swell_wave_direction)}, ${fmt(m.swell_wave_period, 1)} s`], ["Wind waves", `${fmt(m.wind_wave_height, 1)} ft`], ["Current", m.ocean_current_velocity != null ? `${fmt(m.ocean_current_velocity, 1)} mph toward ${compass(m.ocean_current_direction)}` : null]], foot: `Open water west of Malakal (${WEATHER.marinePoint.join(", ")})` }),
+      stat("Sea temp", [fmt(m.sea_surface_temperature, 1), h("small", null, " °F")], { title: "Sea surface temperature", text: "Model SST off Koror. See Ocean & coral health for the NOAA satellite record and bleaching threshold." }));
   }
   const days = clear($("wxDays")), d = wx.daily;
   d.time.forEach((t, i) => {
@@ -368,8 +368,8 @@ function renderWeather() {
     const card = h("div", { class: "wx-day" }, h("div", { class: "d" }, i === 0 ? "Today" : date.toLocaleDateString("en-US", { weekday: "short", timeZone: "Pacific/Palau" })),
       h("div", { class: "i" }, di), h("div", { class: "t" }, h("b", null, `${fmt(d.temperature_2m_max[i])}°`), ` ${fmt(d.temperature_2m_min[i])}°`), h("div", { class: "d" }, `${d.precipitation_probability_max[i] ?? "–"}% ☂`));
     setTip(card, () => tt({ title: `${date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "Pacific/Palau" })}: ${dl}`, rows: [
-      ["High / low", `${fmt(d.temperature_2m_max[i], 1)} / ${fmt(d.temperature_2m_min[i], 1)} °C`], ["Rain", `${fmt(d.precipitation_sum[i], 1)} mm (${d.precipitation_probability_max[i] ?? "–"}% chance)`],
-      ["Wind", `up to ${fmt(d.wind_speed_10m_max[i])} kn, gusts ${fmt(d.wind_gusts_10m_max[i])} kn from ${compass(d.wind_direction_10m_dominant[i])}`], ["UV max", fmt(d.uv_index_max[i], 1)],
+      ["High / low", `${fmt(d.temperature_2m_max[i], 0)} / ${fmt(d.temperature_2m_min[i], 0)} °F`], ["Rain", `${fmt(d.precipitation_sum[i], 2)} in (${d.precipitation_probability_max[i] ?? "–"}% chance)`],
+      ["Wind", `up to ${fmt(d.wind_speed_10m_max[i])} mph, gusts ${fmt(d.wind_gusts_10m_max[i])} mph from ${compass(d.wind_direction_10m_dominant[i])}`], ["UV max", fmt(d.uv_index_max[i], 1)],
       ["Sunrise / sunset", `${d.sunrise[i].slice(11)} / ${d.sunset[i].slice(11)}`]] }));
     days.append(card);
   });
@@ -377,15 +377,15 @@ function renderWeather() {
   const idx = hr.time.map((t, i) => [palauLocal(t), i]).filter(([t]) => t >= nowMs - 3600000 && t <= nowMs + 48 * 3600000);
   lineChart($("chartTemp"), { title: "Temperature, next 48 h", x: idx.map(([t]) => t), height: 140,
     series: [{ name: "Air temperature", values: idx.map(([, i]) => hr.temperature_2m[i]), color: "--s2" }, { name: "Feels like", values: idx.map(([, i]) => hr.apparent_temperature[i]), color: "--s2", dash: true }],
-    yFmt: (v) => `${fmt(v)}°`, tipExtra: (k) => h("div", { class: "tt-foot" }, wmo(hr.weather_code[idx[k][1]]).join(" ")) });
+    yFmt: (v) => `${fmt(v)}°F`, tipExtra: (k) => h("div", { class: "tt-foot" }, wmo(hr.weather_code[idx[k][1]]).join(" ")) });
   barChart($("chartRain"), { title: "Chance of rain, next 48 h", height: 140, labels: idx.map(([t]) => t.toLocaleTimeString("en-US", { timeZone: "Pacific/Palau", hour: "2-digit", hour12: false })),
     values: idx.map(([, i]) => hr.precipitation_probability[i]), color: "--s1", yMax: 100, yFmt: (v) => `${v}%`, xLabelEvery: 6,
-    tip: (k) => tt({ title: `${palauTime(idx[k][0])} Palau`, rows: [["Chance of rain", `${hr.precipitation_probability[idx[k][1]]}%`], ["Expected", `${fmt(hr.precipitation[idx[k][1]], 1)} mm`], ["Sky", wmo(hr.weather_code[idx[k][1]]).join(" ")]] }) });
+    tip: (k) => tt({ title: `${palauTime(idx[k][0])} Palau`, rows: [["Chance of rain", `${hr.precipitation_probability[idx[k][1]]}%`], ["Expected", `${fmt(hr.precipitation[idx[k][1]], 2)} in`], ["Sky", wmo(hr.weather_code[idx[k][1]]).join(" ")]] }) });
   if (mar?.hourly) {
     const mh = mar.hourly;
-    lineChart($("chartWaves"), { title: "Waves, next 7 days", sub: "Significant wave height vs swell, metres", x: mh.time.map(palauLocal), height: 140,
+    lineChart($("chartWaves"), { title: "Waves, next 7 days", sub: "Significant wave height vs swell, feet", x: mh.time.map(palauLocal), height: 140,
       series: [{ name: "Total waves", values: mh.wave_height, color: "--s1" }, { name: "Swell", values: mh.swell_wave_height, color: "--s3" }],
-      yFmt: (v) => `${fmt(v, 1)} m`, fromZero: true, yMin: 0, tipExtra: (k) => h("div", { class: "tt-foot" }, `Wave period ${fmt(mh.wave_period[k], 1)} s`) });
+      yFmt: (v) => `${fmt(v, 0)} ft`, fromZero: true, yMin: 0, tipExtra: (k) => h("div", { class: "tt-foot" }, `Wave period ${fmt(mh.wave_period[k], 1)} s`) });
   } else empty($("chartWaves"), "Waves", "Marine forecast unavailable");
   renderTides();
 }
@@ -395,9 +395,9 @@ function renderTides() {
   const x = t.hourly.map((p) => new Date(`${p.t.replace(" ", "T")}:00Z`));
   const markers = t.hilo.map((p) => ({ x: new Date(`${p.t.replace(" ", "T")}:00Z`), y: +p.v, label: `${p.type === "H" ? "H" : "L"} ${(+p.v).toFixed(1)}`, below: p.type === "L" }));
   const next = t.hilo.find((p) => new Date(`${p.t.replace(" ", "T")}:00Z`) > Date.now());
-  lineChart($("chartTide"), { title: `Tide, ${WEATHER.tideStationName}`, sub: next ? `Next ${next.type === "H" ? "high" : "low"} ${(+next.v).toFixed(2)} m at ${palauTime(`${next.t.replace(" ", "T")}:00Z`, { month: undefined, day: undefined })}` : "Predicted height above MLLW", x, height: 140,
-    series: [{ name: "Predicted tide", values: t.hourly.map((p) => +p.v), color: "--s3", area: true, markers }], yFmt: (v) => `${fmt(v, 1)} m`,
-    tipExtra: (k) => { const near = t.hilo.find((p) => Math.abs(new Date(`${p.t.replace(" ", "T")}:00Z`) - x[k]) < 3600000); return near ? h("div", { class: "tt-foot" }, `${near.type === "H" ? "High" : "Low"} tide ${(+near.v).toFixed(2)} m at ${palauTime(`${near.t.replace(" ", "T")}:00Z`)}`) : null; } });
+  lineChart($("chartTide"), { title: `Tide, ${WEATHER.tideStationName}`, sub: next ? `Next ${next.type === "H" ? "high" : "low"} ${(+next.v).toFixed(1)} ft at ${palauTime(`${next.t.replace(" ", "T")}:00Z`, { month: undefined, day: undefined })}` : "Predicted height above MLLW", x, height: 140,
+    series: [{ name: "Predicted tide", values: t.hourly.map((p) => +p.v), color: "--s3", area: true, markers }], yFmt: (v) => `${fmt(v, 0)} ft`,
+    tipExtra: (k) => { const near = t.hilo.find((p) => Math.abs(new Date(`${p.t.replace(" ", "T")}:00Z`) - x[k]) < 3600000); return near ? h("div", { class: "tt-foot" }, `${near.type === "H" ? "High" : "Low"} tide ${(+near.v).toFixed(1)} ft at ${palauTime(`${near.t.replace(" ", "T")}:00Z`)}`) : null; } });
   $("wxMeta").textContent = `Open-Meteo · NOAA tides · ${ago(state.client.wx?.checked)}`;
 }
 
@@ -407,21 +407,21 @@ async function loadQuakes() {
   try {
     const d = await fetchJSON(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=${QUAKES.center[0]}&longitude=${QUAKES.center[1]}&maxradiuskm=${QUAKES.radiusKm}&minmagnitude=4&starttime=${start}&orderby=time`);
     state.quakes = d.features || [];
-    clientStatus("usgs", "Earthquakes (USGS)", true, `${state.quakes.length} M4+ quakes within ${fmt(QUAKES.radiusKm)} km in ${QUAKES.days} days`);
+    clientStatus("usgs", "Earthquakes (USGS)", true, `${state.quakes.length} M4+ quakes within ${u.km(QUAKES.radiusKm)} in ${QUAKES.days} days`);
   } catch (e) { clientStatus("usgs", "Earthquakes (USGS)", false, e.message); }
 }
 function renderQuakes() {
   const min = +$("quakeMin").value, list = (state.quakes || []).filter((f) => f.properties.mag >= min);
   M.setQuakes(list);
   scatterChart($("chartQuakes"), { title: "Magnitude over time", height: 130, t0: Date.now() - QUAKES.days * DAY, t1: Date.now(), yMin: min, yFmt: (v) => `M${v}`,
-    emptyMsg: `No M${min}+ earthquakes within ${fmt(QUAKES.radiusKm)} km in ${QUAKES.days} days`,
+    emptyMsg: `No M${min}+ earthquakes within ${u.km(QUAKES.radiusKm)} in ${QUAKES.days} days`,
     points: list.map((f) => ({ t: f.properties.time, y: f.properties.mag, r: Math.max(3, (f.properties.mag - 3) * 2.6), color: f.geometry.coordinates[2] < 70 ? "--s2" : f.geometry.coordinates[2] < 300 ? "--s4" : "--s1", tip: quakeTip(f), onClick: () => M.focus(`eq:${f.id}`, 6) })) });
   const box = clear($("quakeList"));
   list.slice(0, 40).forEach((f) => {
     const p = f.properties, [lon, lat, depth] = f.geometry.coordinates;
     const row = h("div", { class: "row", tabindex: 0, onclick: () => M.focus(`eq:${f.id}`, 6) },
       h("span", { class: "ico" }, h("span", { style: { width: "10px", height: "10px", borderRadius: "50%", display: "inline-block", background: M.quakeColor(depth) } })),
-      h("div", { style: { minWidth: 0 } }, h("div", { class: "title" }, `M ${fmt(p.mag, 1)} · ${p.place || ""}`), h("div", { class: "meta" }, `${fmt(depth)} km deep · ${fmt(haversineKm([7.3426, 134.4789], [lat, lon]))} km from Koror`)),
+      h("div", { style: { minWidth: 0 } }, h("div", { class: "title" }, `M ${fmt(p.mag, 1)} · ${miText(p.place) || ""}`), h("div", { class: "meta" }, `${u.km(depth)} deep · ${u.km(haversineKm([7.3426, 134.4789], [lat, lon]))} from Koror`)),
       h("div", { class: "right" }, ago(p.time)));
     setTip(row, () => quakeTip(f));
     box.append(row);
@@ -434,13 +434,13 @@ function renderHazards() {
   M.setCyclones(storms);
   const cb = clear($("cycloneList"));
   const near = storms.filter((s) => s.near);
-  if (!near.length) cb.append(h("div", { class: "empty" }, pill("good", "None"), " No tropical cyclones within 4,000 km of Palau.", storms.length ? ` ${storms.length} active elsewhere in the world.` : ""));
+  if (!near.length) cb.append(h("div", { class: "empty" }, pill("good", "None"), " No tropical cyclones within 2,485 mi of Palau.", storms.length ? ` ${storms.length} active elsewhere in the world.` : ""));
   storms.forEach((s) => {
     const lvl = !s.current ? "neutral" : s.closest_km < 600 ? "critical" : s.closest_km < 1500 ? "serious" : s.near ? "warning" : "neutral";
     const row = h("a", { class: "row", href: s.report, target: "_blank", rel: "noopener", onclick: (e) => { if (s.near && M.focus(`tc:${s.id}`, 5)) e.preventDefault(); } },
       h("span", { class: "ico" }, "🌀"),
-      h("div", { style: { minWidth: 0 } }, h("div", { class: "title" }, s.name), h("div", { class: "meta" }, `${s.severity || ""} · ${fmt(s.dist_koror_km)} km from Koror`)),
-      h("div", { class: "right" }, pill(lvl, s.near ? `${fmt(s.closest_km)} km` : "far")));
+      h("div", { style: { minWidth: 0 } }, h("div", { class: "title" }, s.name), h("div", { class: "meta" }, `${mphText(s.severity) || ""} · ${u.km(s.dist_koror_km)} from Koror`)),
+      h("div", { class: "right" }, pill(lvl, s.near ? u.km(s.closest_km) : "far")));
     setTip(row, () => M.cycloneTip(s));
     cb.append(row);
   });
@@ -452,9 +452,9 @@ function renderHazards() {
     const lvl = /warning|threat/.test(cat) ? "critical" : /watch/.test(cat) ? "serious" : /advisory/.test(cat) ? "warning" : "neutral";
     const row = h("a", { class: "row", href: t.link || "https://www.tsunami.gov", target: "_blank", rel: "noopener" },
       h("span", { class: "ico" }, "🌊"),
-      h("div", { style: { minWidth: 0 } }, h("div", { class: "title" }, t.region || t.bulletin), h("div", { class: "meta" }, `${t.center} · M${t.magnitude ?? "?"} · ${t.dist_koror_km != null ? `${fmt(t.dist_koror_km)} km from Koror` : ""}`)),
+      h("div", { style: { minWidth: 0 } }, h("div", { class: "title" }, t.region || t.bulletin), h("div", { class: "meta" }, `${t.center} · M${t.magnitude ?? "?"} · ${t.dist_koror_km != null ? `${u.km(t.dist_koror_km)} from Koror` : ""}`)),
       h("div", { class: "right" }, pill(lvl, t.category || "Bulletin"), h("br"), ago(t.updated)));
-    setTip(row, () => tt({ title: t.bulletin, sub: `${t.center} · ${palauTime(t.updated)} Palau (${ago(t.updated)})`, text: t.summary, rows: [["Distance to Koror", t.dist_koror_km != null ? `${fmt(t.dist_koror_km)} km` : null]], foot: "Information statements mean no tsunami threat. Always follow Palau NEMO and the National Weather Service." }));
+    setTip(row, () => tt({ title: t.bulletin, sub: `${t.center} · ${palauTime(t.updated)} Palau (${ago(t.updated)})`, text: t.summary, rows: [["Distance to Koror", t.dist_koror_km != null ? u.km(t.dist_koror_km) : null]], foot: "Information statements mean no tsunami threat. Always follow Palau NEMO and the National Weather Service." }));
     tb.append(row);
   });
 }
@@ -467,16 +467,16 @@ function renderOcean() {
   const tile = (l, v, tip) => h("div", { class: "wx-stat", tip: tt(tip) }, h("div", { class: "l" }, l), h("div", { class: "v" }, v));
   box.append(
     tile("Bleaching alert", pill(baaLvl, L.baa_label), { title: `NOAA Bleaching Alert Area: ${L.baa_label}`, text: "Watch: SST at or above the bleaching threshold. Warning: heat stress building (DHW > 0). Alert level 1: DHW ≥ 4, significant bleaching likely. Alert level 2: DHW ≥ 8, severe bleaching and some mortality likely.", foot: `Satellite data for ${L.date}` }),
-    tile("Reef SST", [fmt(L.sst_c, 2), h("small", null, " °C")], { title: "Sea surface temperature (5 km satellite, reef pixels)", rows: [["Bleaching threshold", `${fmt(o.bleaching_threshold_c, 2)} °C (MMM + 1)`], ["Max monthly mean", `${fmt(o.mmm_c, 2)} °C`], ["Range today", `${fmt(L.sst_min_c, 2)}–${fmt(L.sst_max_c, 2)} °C`]] }),
-    tile("SST anomaly", [L.ssta_c > 0 ? "+" : "", fmt(L.ssta_c, 2), h("small", null, " °C")], { title: "Anomaly vs. the long-term mean for this date", text: "Positive values mean warmer than normal." }),
-    tile("Heat stress", [fmt(L.dhw, 1), h("small", null, " DHW")], { title: "Degree Heating Weeks", text: "Accumulated heat stress over the past 12 weeks (°C-weeks above the bleaching threshold). 4+ means significant bleaching is likely, 8+ severe bleaching." }),
+    tile("Reef SST", [fmt(toF(L.sst_c), 1), h("small", null, " °F")], { title: "Sea surface temperature (3-mile satellite pixels over the reefs)", rows: [["Bleaching threshold", `${u.F(o.bleaching_threshold_c, 1)} (warmest-month mean + 1.8 °F)`], ["Max monthly mean", u.F(o.mmm_c, 1)], ["Range today", `${fmt(toF(L.sst_min_c), 1)}–${u.F(L.sst_max_c, 1)}`]] }),
+    tile("SST anomaly", [L.ssta_c > 0 ? "+" : "", fmt(dF(L.ssta_c), 1), h("small", null, " °F")], { title: "Anomaly vs. the long-term mean for this date", text: "Positive values mean warmer than normal." }),
+    tile("Heat stress", [fmt(L.dhw, 1), h("small", null, " DHW")], { title: "Degree Heating Weeks", text: "Accumulated heat stress over the past 12 weeks above the bleaching threshold. NOAA measures it in °C-weeks (1 °C-week = 1.8 °F-weeks) and defines its alert levels on that scale: 4+ means significant bleaching is likely, 8+ severe bleaching, so the index is kept in NOAA's units." }),
   );
   const x = o.rows.map((r) => new Date(`${r[0]}T00:00:00Z`));
   lineChart($("chartSst"), { title: "Reef sea surface temperature, 13 months", sub: "NOAA Coral Reef Watch, Palau virtual station", x, height: 150,
-    series: [{ name: "SST (°C)", values: o.rows.map((r) => r[1]), color: "--s1" }], threshold: { value: o.bleaching_threshold_c, label: `Bleaching threshold ${fmt(o.bleaching_threshold_c, 1)} °C` },
-    yFmt: (v) => `${fmt(v, 1)}°`, tipTitle: (i) => o.rows[i][0], tipExtra: (i) => h("div", { class: "tt-foot" }, `Anomaly ${o.rows[i][2] > 0 ? "+" : ""}${fmt(o.rows[i][2], 2)} °C · ${o.baa_labels[o.rows[i][4]]}`) });
-  lineChart($("chartDhw"), { title: "Accumulated heat stress (Degree Heating Weeks)", x, height: 130,
-    series: [{ name: "DHW", values: o.rows.map((r) => r[3]), color: "--s2", area: true }], threshold: { value: 4, label: "Alert level 1 (4 DHW)" }, yMin: 0,
+    series: [{ name: "SST (°F)", values: o.rows.map((r) => toF(r[1])), color: "--s1" }], threshold: { value: toF(o.bleaching_threshold_c), label: `Bleaching threshold ${u.F(o.bleaching_threshold_c, 1)}` },
+    yFmt: (v) => `${fmt(v, 1)}°F`, tipTitle: (i) => o.rows[i][0], tipExtra: (i) => h("div", { class: "tt-foot" }, `Anomaly ${u.dF(o.rows[i][2])} · ${o.baa_labels[o.rows[i][4]]}`) });
+  lineChart($("chartDhw"), { title: "Accumulated heat stress (Degree Heating Weeks, °C-weeks)", x, height: 130,
+    series: [{ name: "DHW", values: o.rows.map((r) => r[3]), color: "--s2", area: true }], threshold: { value: 4, label: "Alert level 1 (4 °C-weeks)" }, yMin: 0,
     yFmt: (v) => fmt(v, 0), tipTitle: (i) => o.rows[i][0], tipExtra: (i) => h("div", { class: "tt-foot" }, o.baa_labels[o.rows[i][4]]) });
   $("oceanMeta").textContent = `NOAA CRW · data for ${L.date}`;
 }
@@ -536,7 +536,7 @@ function renderTrends() {
   const x = rows.map((r) => new Date(r.t));
   lineChart($("chartShipsTrend"), { title: "Ships in the EEZ", sub: "Heard in the last 6 h, per run", x, height: 150, yMin: 0,
     series: [{ name: "All ships", values: rows.map((r) => r.ships_eez ?? null), color: "--s1" }, { name: "Fishing vessels", values: rows.map((r) => r.fishing_eez ?? null), color: "--s2" }], yFmt: (v) => fmt(v) });
-  lineChart($("chartAirTrend"), { title: "Aircraft near Palau", sub: "Within 250 NM of ROR, per run", x, height: 150, yMin: 0,
+  lineChart($("chartAirTrend"), { title: "Aircraft near Palau", sub: "Within 288 mi of ROR, per run", x, height: 150, yMin: 0,
     series: [{ name: "Aircraft", values: rows.map((r) => r.aircraft_palau ?? null), color: "--s7" }], yFmt: (v) => fmt(v) });
 }
 
@@ -601,33 +601,33 @@ function renderKpis() {
   // aircraft
   const ac = state.flights?.aircraft || [], near = ac.filter((a) => a.region === "palau"), log = state.flights?.log || [];
   box.append(kpi("✈ Aircraft near Palau", fmt(near.length), `${fmt(near.filter((a) => a.inbound_ror).length)} heading for ROR · ${fmt(log.length)} in 24 h`,
-    () => tt({ title: "Aircraft within 250 NM of ROR", rows: near.slice(0, 8).map((a) => [a.callsign || a.hex, `${a.desc || a.type || ""} ${a.on_ground ? "on ground" : `${fmt(a.alt_ft)} ft`} · ${fmt(a.dist_ror_nm)} NM`]), text: near.length ? null : "None in ADS-B range right now.", foot: $("liveFlights").checked ? "Live from OpenSky" : `Snapshot ${ago(state.flights?.updated)}` }),
+    () => tt({ title: "Aircraft within 288 mi of ROR", rows: near.slice(0, 8).map((a) => [a.callsign || a.hex, `${a.desc || a.type || ""} ${a.on_ground ? "on ground" : `${fmt(a.alt_ft)} ft`} · ${u.nm(a.dist_ror_nm)}`]), text: near.length ? null : "None in ADS-B range right now.", foot: $("liveFlights").checked ? "Live from OpenSky" : `Snapshot ${ago(state.flights?.updated)}` }),
     () => { document.querySelector('#sideTabs [data-tab="flights"]').click(); goto("mapCard")(); }));
   // weather
   const wx = state.wx?.current;
   if (wx) {
     const [ico, lab] = wmo(wx.weather_code);
-    box.append(kpi(`${ico} Koror now`, [fmt(wx.temperature_2m, 1), h("small", null, " °C")], `${lab} · wind ${fmt(wx.wind_speed_10m)} kn`,
-      () => tt({ title: `${lab}, ${fmt(wx.temperature_2m, 1)} °C`, rows: [["Feels like", `${fmt(wx.apparent_temperature, 1)} °C`], ["Humidity", `${wx.relative_humidity_2m}%`], ["Wind", `${fmt(wx.wind_speed_10m, 1)} kn from ${compass(wx.wind_direction_10m)}, gusts ${fmt(wx.wind_gusts_10m)} kn`], ["UV index", fmt(wx.uv_index, 1)]] }), goto("wxNow")));
+    box.append(kpi(`${ico} Koror now`, [fmt(wx.temperature_2m, 0), h("small", null, " °F")], `${lab} · wind ${fmt(wx.wind_speed_10m)} mph`,
+      () => tt({ title: `${lab}, ${fmt(wx.temperature_2m, 1)} °F`, rows: [["Feels like", `${fmt(wx.apparent_temperature, 1)} °F`], ["Humidity", `${wx.relative_humidity_2m}%`], ["Wind", `${fmt(wx.wind_speed_10m, 1)} mph from ${compass(wx.wind_direction_10m)}, gusts ${fmt(wx.wind_gusts_10m)} mph`], ["UV index", fmt(wx.uv_index, 1)]] }), goto("wxNow")));
   }
   const mar = state.marine?.current;
-  if (mar) box.append(kpi("🌊 Sea state", [fmt(mar.wave_height, 1), h("small", null, " m")], `${fmt(mar.wave_period, 1)} s from ${compass(mar.wave_direction).split(" ")[1]} · SST ${fmt(mar.sea_surface_temperature, 1)} °C`,
-    () => tt({ title: "Waves off Koror", rows: [["Significant height", `${fmt(mar.wave_height, 2)} m`], ["Swell", `${fmt(mar.swell_wave_height, 2)} m, ${fmt(mar.swell_wave_period, 1)} s`], ["Direction", compass(mar.wave_direction)], ["Sea temperature", `${fmt(mar.sea_surface_temperature, 1)} °C`]] }), goto("chartWaves")));
+  if (mar) box.append(kpi("🌊 Sea state", [fmt(mar.wave_height, 1), h("small", null, " ft")], `${fmt(mar.wave_period, 1)} s from ${compass(mar.wave_direction).split(" ")[1]} · SST ${fmt(mar.sea_surface_temperature, 1)} °F`,
+    () => tt({ title: "Waves off Koror", rows: [["Significant height", `${fmt(mar.wave_height, 1)} ft`], ["Swell", `${fmt(mar.swell_wave_height, 1)} ft, ${fmt(mar.swell_wave_period, 1)} s`], ["Direction", compass(mar.wave_direction)], ["Sea temperature", `${fmt(mar.sea_surface_temperature, 1)} °F`]] }), goto("chartWaves")));
   // cyclones
   const storms = (state.hazards?.cyclones || []).filter((s) => s.current && s.near);
   const closest = storms.reduce((m, s) => (!m || s.closest_km < m.closest_km ? s : m), null);
   box.append(kpi("🌀 Tropical cyclones", closest ? pill(closest.closest_km < 600 ? "critical" : closest.closest_km < 1500 ? "serious" : "warning", `${storms.length} active`) : pill("good", "None nearby"),
-    closest ? `${closest.name} · ${fmt(closest.closest_km)} km` : "Within 4,000 km of Palau",
-    () => tt({ title: "Tropical cyclones near Palau", rows: storms.map((s) => [s.name, `${s.severity || ""} · closest ${fmt(s.closest_km)} km`]), text: storms.length ? null : "GDACS lists no active storms within 4,000 km. Typhoon season in the western North Pacific peaks July–November, though Palau's low latitude means direct hits are uncommon.", foot: "GDACS" }), goto("cycloneList")));
+    closest ? `${closest.name} · ${u.km(closest.closest_km)}` : "Within 2,485 mi of Palau",
+    () => tt({ title: "Tropical cyclones near Palau", rows: storms.map((s) => [s.name, `${mphText(s.severity) || ""} · closest ${u.km(s.closest_km)}`]), text: storms.length ? null : "GDACS lists no active storms within 2,485 mi. Typhoon season in the western North Pacific peaks July–November, though Palau's low latitude means direct hits are uncommon.", foot: "GDACS" }), goto("cycloneList")));
   // quakes
   const qs = (state.quakes || []).filter((f) => Date.now() - f.properties.time < 7 * DAY);
   const big = qs.reduce((m, f) => (!m || f.properties.mag > m.properties.mag ? f : m), null);
-  box.append(kpi("🌐 Largest quake (7 d)", big ? `M${fmt(big.properties.mag, 1)}` : "–", big ? `${big.properties.place} · ${ago(big.properties.time)}` : "None M4+ within 1,500 km",
-    () => (big ? quakeTip(big) : tt({ text: "No M4+ earthquakes within 1,500 km in the last 7 days." })), goto("chartQuakes")));
+  box.append(kpi("🌐 Largest quake (7 d)", big ? `M${fmt(big.properties.mag, 1)}` : "–", big ? `${miText(big.properties.place)} · ${ago(big.properties.time)}` : "None M4+ within 932 mi",
+    () => (big ? quakeTip(big) : tt({ text: "No M4+ earthquakes within 932 mi in the last 7 days." })), goto("chartQuakes")));
   // coral
   const o = state.ocean?.latest;
-  if (o) box.append(kpi("🪸 Coral heat stress", pill(o.baa >= 3 ? "critical" : o.baa === 2 ? "serious" : o.baa === 1 ? "warning" : "good", o.baa_label), `DHW ${fmt(o.dhw, 1)} · SST ${fmt(o.sst_c, 1)} °C`,
-    () => tt({ title: `Bleaching alert: ${o.baa_label}`, rows: [["Degree Heating Weeks", fmt(o.dhw, 2)], ["SST", `${fmt(o.sst_c, 2)} °C`], ["Anomaly", `${o.ssta_c > 0 ? "+" : ""}${fmt(o.ssta_c, 2)} °C`], ["Threshold", `${fmt(state.ocean.bleaching_threshold_c, 2)} °C`]], foot: `NOAA Coral Reef Watch, ${o.date}` }), goto("coralStatus")));
+  if (o) box.append(kpi("🪸 Coral heat stress", pill(o.baa >= 3 ? "critical" : o.baa === 2 ? "serious" : o.baa === 1 ? "warning" : "good", o.baa_label), `DHW ${fmt(o.dhw, 1)} · SST ${u.F(o.sst_c, 1)}`,
+    () => tt({ title: `Bleaching alert: ${o.baa_label}`, rows: [["Degree Heating Weeks", `${fmt(o.dhw, 2)} °C-weeks`], ["SST", u.F(o.sst_c, 1)], ["Anomaly", u.dF(o.ssta_c)], ["Threshold", u.F(state.ocean.bleaching_threshold_c, 1)]], foot: `NOAA Coral Reef Watch, ${o.date}` }), goto("coralStatus")));
   // news
   const items = state.news?.items || [], today = items.filter((i) => Date.now() - new Date(i.published) < DAY && i.relevance !== "regional");
   const wk = items.filter((i) => Date.now() - new Date(i.published) < 7 * DAY && i.relevance !== "regional");
@@ -636,11 +636,11 @@ function renderKpis() {
   // port
   const pt = state.port;
   if (pt) box.append(kpi("⚓ In port · Malakal", fmt(pt.in_port.length), `${fmt(pt.expected.length)} expected · ${fmt(pt.calls.filter((c) => Date.now() - new Date(c.arrived) < 7 * DAY).length)} calls in 7 d`,
-    () => tt({ title: "Commercial ships at Malakal Harbor", rows: pt.in_port.map((c) => [c.name || c.mmsi, `${c.type_label || c.category || ""} · ${fmt(c.hours_in_port, 0)} h`]), text: pt.in_port.length ? null : "No AIS class-A ships within 4 NM of Malakal right now.", foot: "Derived from AIS" }), goto("portCard")));
+    () => tt({ title: "Commercial ships at Malakal Harbor", rows: pt.in_port.map((c) => [c.name || c.mmsi, `${c.type_label || c.category || ""} · ${fmt(c.hours_in_port, 0)} h`]), text: pt.in_port.length ? null : "No AIS class-A ships within 4.6 mi of Malakal right now.", foot: "Derived from AIS" }), goto("portCard")));
   // king tide
   const kt = P.nextKingTide(state);
-  if (state.sealevel?.king_tides) box.append(kpi("🌊 Next king tide", kt ? [fmt(kt.height_m, 2), h("small", null, " m")] : "None", kt ? `${palauTime(kt.time, { weekday: "short" })} · ${ago(kt.time)}` : "in the next 6 months",
-    () => tt({ title: "King tides at Malakal Harbor", text: `High tides above ${fmt(state.sealevel.king_tides.p98_m, 2)} m (top 2%). Low-lying coastal areas can flood, especially with wind or swell.`, rows: (state.sealevel.king_tides.upcoming || []).filter((u) => u.level === "king").slice(0, 5).map((u) => [palauTime(u.time, { weekday: "short" }), `${fmt(u.height_m, 2)} m`]) }), goto("sealevelCard")));
+  if (state.sealevel?.king_tides) box.append(kpi("🌊 Next king tide", kt ? [fmt(mToFt(kt.height_m), 1), h("small", null, " ft")] : "None", kt ? `${palauTime(kt.time, { weekday: "short" })} · ${ago(kt.time)}` : "in the next 6 months",
+    () => tt({ title: "King tides at Malakal Harbor", text: `High tides above ${u.m(state.sealevel.king_tides.p98_m)} (top 2%). Low-lying coastal areas can flood, especially with wind or swell.`, rows: (state.sealevel.king_tides.upcoming || []).filter((u) => u.level === "king").slice(0, 5).map((k) => [palauTime(k.time, { weekday: "short" }), u.m(k.height_m)]) }), goto("sealevelCard")));
   // tourism
   const tm = (state.tourism?.months || []).filter((m) => !m.derived_from).slice(-1)[0];
   if (tm) box.append(kpi("🧳 Visitors", fmt(tm.total), `${new Date(`${tm.month}-15T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" })}${tm.yoy_pct != null ? ` · ${tm.yoy_pct > 0 ? "+" : ""}${tm.yoy_pct}% YoY` : ""}`,
@@ -662,14 +662,14 @@ function collectAlerts() {
     if (["7500", "7600", "7700"].includes(a.squawk) || a.emergency) out.push({ level: "critical", label: `✈ ${a.callsign || a.hex}: emergency squawk ${a.squawk || a.emergency}`, tip: () => aircraftTip(a), go: () => M.focus(`ac:${a.hex}`) });
     else if (a.military && a.region === "palau") out.push({ level: "neutral", label: `✈ Military aircraft ${a.callsign || a.hex}`, tip: () => aircraftTip(a), go: () => M.focus(`ac:${a.hex}`) });
   });
-  (state.hazards?.cyclones || []).filter((s) => s.current && s.closest_km < 1500).forEach((s) => out.push({ level: s.closest_km < 600 ? "critical" : "serious", label: `🌀 ${s.name} within ${fmt(s.closest_km)} km`, tip: () => M.cycloneTip(s), go: () => M.focus(`tc:${s.id}`, 5) }));
+  (state.hazards?.cyclones || []).filter((s) => s.current && s.closest_km < 1500).forEach((s) => out.push({ level: s.closest_km < 600 ? "critical" : "serious", label: `🌀 ${s.name} within ${u.km(s.closest_km)}`, tip: () => M.cycloneTip(s), go: () => M.focus(`tc:${s.id}`, 5) }));
   (state.hazards?.tsunami || []).filter((t) => Date.now() - new Date(t.updated) < DAY && (/(warning|watch|advisory|threat)/i.test(t.category || "") || (t.dist_koror_km ?? 1e9) < 2000)).forEach((t) => out.push({ level: /warning|threat/i.test(t.category) ? "critical" : /watch/i.test(t.category) ? "serious" : "warning", label: `🌊 Tsunami ${t.category}: ${t.region}`, tip: () => tt({ title: t.bulletin, text: t.summary }), go: goto("tsunamiList") }));
-  (state.quakes || []).filter((f) => f.properties.mag >= 6 && Date.now() - f.properties.time < 7 * DAY && haversineKm([7.34, 134.48], [f.geometry.coordinates[1], f.geometry.coordinates[0]]) < 1000).forEach((f) => out.push({ level: "warning", label: `🌐 M${fmt(f.properties.mag, 1)} ${f.properties.place}`, tip: () => quakeTip(f), go: () => M.focus(`eq:${f.id}`, 6) }));
+  (state.quakes || []).filter((f) => f.properties.mag >= 6 && Date.now() - f.properties.time < 7 * DAY && haversineKm([7.34, 134.48], [f.geometry.coordinates[1], f.geometry.coordinates[0]]) < 1000).forEach((f) => out.push({ level: "warning", label: `🌐 M${fmt(f.properties.mag, 1)} ${miText(f.properties.place)}`, tip: () => quakeTip(f), go: () => M.focus(`eq:${f.id}`, 6) }));
   const o = state.ocean?.latest;
   if (o && o.baa >= 2) out.push({ level: o.baa >= 3 ? "serious" : "warning", label: `🪸 Coral ${o.baa_label} (DHW ${fmt(o.dhw, 1)})`, tip: () => tt({ title: o.baa_label, text: "Heat stress is building on Palau's reefs." }), go: goto("coralStatus") });
   (state.gfw?.events || []).filter((e) => ["encounter", "gap"].includes(e.type) && Date.now() - new Date(e.start) < 7 * DAY).slice(0, 10).forEach((e) => out.push({ level: "warning", label: `🎣 ${gfwLabel(e.type).split(" (")[0]}: ${e.vessel?.name || e.vessel?.mmsi}`, tip: () => gfwEventTip(e), go: () => M.focus(`gfw:${e.id}`, 7) }));
   const kt = P.nextKingTide(state);
-  if (kt && new Date(kt.time) - Date.now() < 3 * DAY) out.push({ level: "warning", label: `🌊 King tide ${fmt(kt.height_m, 2)} m · ${palauTime(kt.time, { weekday: "short" })}`, tip: () => tt({ title: "King tide", text: "Higher-than-usual high tide at Malakal Harbor. Watch low-lying roads and shorelines, especially with strong winds or swell.", rows: [["Predicted", `${fmt(kt.height_m, 2)} m above MLLW`], ["When", `${palauTime(kt.time, { weekday: "long" })} Palau`]] }), go: goto("sealevelCard") });
+  if (kt && new Date(kt.time) - Date.now() < 3 * DAY) out.push({ level: "warning", label: `🌊 King tide ${u.m(kt.height_m)} · ${palauTime(kt.time, { weekday: "short" })}`, tip: () => tt({ title: "King tide", text: "Higher-than-usual high tide at Malakal Harbor. Watch low-lying roads and shorelines, especially with strong winds or swell.", rows: [["Predicted", `${u.m(kt.height_m)} above MLLW`], ["When", `${palauTime(kt.time, { weekday: "long" })} Palau`]] }), go: goto("sealevelCard") });
   (state.airport?.flights || []).filter((f) => /cancel|delay/i.test(f.status || "") && Math.abs(new Date(f.scheduled) - Date.now()) < DAY).forEach((f) => out.push({ level: /cancel/i.test(f.status) ? "serious" : "warning", label: `✈ ${f.number} ${f.direction === "arrival" ? "from" : "to"} ${f.other_iata || "?"}: ${f.status}`, tip: () => tt({ title: `${f.number} ${f.status}`, rows: [["Scheduled", `${palauTime(f.scheduled)} Palau`], ["Revised", f.revised ? `${palauTime(f.revised)} Palau` : null], ["Airline", f.airline]] }), go: goto("airportCard") }));
   (state.policy?.bills || []).filter((b) => Date.now() - new Date(b.latest_action_date || b.date) < 14 * DAY).forEach((b) => out.push({ level: "neutral", label: `📜 ${b.label}: ${b.title.slice(0, 60)}`, tip: () => tt({ title: `${b.label}: ${b.title}`, rows: [["Latest", b.latest_action ? `${b.latest_action_date}: ${b.latest_action}` : `${b.version} (${b.date})`]] }), go: goto("policyCard") }));
   (state.military?.contracts_recent || []).filter((c) => Date.now() - new Date(c.start) < 14 * DAY).forEach((c) => out.push({ level: "neutral", label: `🏗 New DoD contract ${P.money(c.amount)}: ${c.recipient}`, tip: () => tt({ title: c.recipient, text: c.description, rows: [["Amount", P.money(c.amount)], ["Agency", c.sub_agency]] }), go: goto("militaryCard") }));

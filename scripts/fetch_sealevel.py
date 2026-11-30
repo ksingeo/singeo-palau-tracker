@@ -118,7 +118,7 @@ def run():
     kt = out.get("king_tides") or {}
     nxt = next((u for u in kt.get("upcoming", []) if u["level"] == "king"), None)
     return {"ok": bool(kt), "count": len(kt.get("upcoming", [])),
-            "message": (f"next king tide {nxt['time'][:10]} ({nxt['height_m']:.2f} m)" if nxt else "no king tides in 180 days")
+            "message": (f"next king tide {nxt['time'][:10]} ({nxt['height_m'] * 3.28084:.1f} ft)" if nxt else "no king tides in 180 days")
                        + (f"; observations to {out['observed']['last_obs'][:10]}" if out.get("observed") else "")
                        + (f"; errors: {errors[0]}" if errors else "")}
 

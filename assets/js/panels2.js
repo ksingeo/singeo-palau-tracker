@@ -3,7 +3,7 @@
 import { barChart, empty, hbarChart, lineChart } from "./charts.js";
 import { WATCHLIST_DEFAULTS } from "./config.js";
 import * as M from "./map.js";
-import { ago, clear, cssVar, fetchJSON, fmt, h, palauTime, pill, setTip, store, tt, when } from "./util.js";
+import { ago, clear, cssVar, fetchJSON, fmt, h, mToFt, palauTime, pill, setTip, store, tt, u, when } from "./util.js";
 
 const $ = (id) => document.getElementById(id);
 const DAY = 86400000;
@@ -40,8 +40,8 @@ export function renderAirport(state) {
         "Meanwhile the \"Seen by ADS-B\" tab lists flights actually tracked near the airport."));
     }
     const near = log.filter((f) => f.min_dist_nm < 60);
-    if (airportTab === "observed" && !near.length) box.append(h("div", { class: "empty" }, "No flights tracked within 60 NM of ROR in the last 24 h. ADS-B coverage at Palau is limited."));
-    if (airportTab === "observed") near.forEach((f) => box.append(row({ icon: f.landed_ror ? "🛬" : f.inbound_ror ? "⬇" : "✈", title: f.callsign || f.reg || f.hex, meta: [f.desc || f.type, f.operator].filter(Boolean).join(" · "), right: [`${fmt(f.min_dist_nm)} NM`, h("br"), ago(f.last_seen)], onclick: () => M.focus(`ac:${f.hex}`), tip: tt({ title: f.callsign || f.hex, sub: "Observed by community ADS-B", rows: [["First seen", when(f.first_seen)], ["Last seen", when(f.last_seen)], ["Closest to ROR", `${fmt(f.min_dist_nm)} NM`], ["Landed at ROR", f.landed_ror ? "Yes" : null]] }) })));
+    if (airportTab === "observed" && !near.length) box.append(h("div", { class: "empty" }, "No flights tracked within 69 mi of ROR in the last 24 h. ADS-B coverage at Palau is limited."));
+    if (airportTab === "observed") near.forEach((f) => box.append(row({ icon: f.landed_ror ? "🛬" : f.inbound_ror ? "⬇" : "✈", title: f.callsign || f.reg || f.hex, meta: [f.desc || f.type, f.operator].filter(Boolean).join(" · "), right: [u.nm(f.min_dist_nm), h("br"), ago(f.last_seen)], onclick: () => M.focus(`ac:${f.hex}`), tip: tt({ title: f.callsign || f.hex, sub: "Observed by community ADS-B", rows: [["First seen", when(f.first_seen)], ["Last seen", when(f.last_seen)], ["Closest to ROR", u.nm(f.min_dist_nm)], ["Landed at ROR", f.landed_ror ? "Yes" : null]] }) })));
     $("airportNote").textContent = ap.configured ? "" : "";
     return;
   }
@@ -61,7 +61,7 @@ export function renderAirport(state) {
         ["Status", f.status], ["Scheduled", f.scheduled ? `${palauTime(f.scheduled)} Palau` : null], ["Revised", f.revised ? `${palauTime(f.revised)} Palau` : null],
         ["Runway time", f.runway_time ? `${palauTime(f.runway_time)} Palau` : null], [airportTab === "arrival" ? "Departed origin" : "Arrives", f.other_scheduled ? `${palauTime(f.other_scheduled)} Palau (scheduled)` : null],
         ["Aircraft", [f.aircraft, f.reg].filter(Boolean).join(" · ") || null], ["Terminal / gate", [f.terminal, f.gate].filter(Boolean).join(" / ") || null],
-        ["Live position", a ? `${fmt(a.dist_ror_nm)} NM from ROR, ${a.on_ground ? "on ground" : `${fmt(a.alt_ft)} ft`}` : null]], foot: "AeroDataBox schedule. Click to show the aircraft on the map if ADS-B sees it." }),
+        ["Live position", a ? `${u.nm(a.dist_ror_nm)} from ROR, ${a.on_ground ? "on ground" : `${fmt(a.alt_ft)} ft`}` : null]], foot: "AeroDataBox schedule. Click to show the aircraft on the map if ADS-B sees it." }),
     }));
   });
   $("airportNote").textContent = `Schedule from AeroDataBox, updated ${ago(ap.updated)}. Times are Palau time.`;
@@ -73,22 +73,22 @@ export function renderPort(state) {
   const p = state.port, box = clear($("portList"));
   tabs("portTabs", [["in", `In port (${p?.in_port?.length ?? 0})`], ["expected", `Expected (${p?.expected?.length ?? 0})`], ["calls", "Port calls (45 d)"]], (k) => { portTab = k; renderPort(state); }, portTab);
   if (!p) {
-    box.append(setupCard("Port activity is worked out from ship AIS data", [["Add the free ", h("code", null, "AISSTREAM_API_KEY"), " secret (see the Ships panel)."], "Port calls then build up automatically: ships within 4 NM of Malakal Harbor count as in port."]));
+    box.append(setupCard("Port activity is worked out from ship AIS data", [["Add the free ", h("code", null, "AISSTREAM_API_KEY"), " secret (see the Ships panel)."], "Port calls then build up automatically: ships within 4.6 mi of Malakal Harbor count as in port."]));
     return;
   }
   const callTip = (c) => tt({ title: c.name || c.mmsi, sub: [c.type_label || c.category, c.flag].filter(Boolean).join(" · "), rows: [
     ["Arrived", c.arrived ? when(c.arrived) : null], ["Departed", c.departed ? when(c.departed) : "Still in port"], ["Time in port", c.hours_in_port != null ? `${fmt(c.hours_in_port, 1)} h` : null],
-    ["Status", c.nav_status], ["Next destination", c.next_destination || c.destination], ["Length", c.length_m ? `${fmt(c.length_m)} m` : null], ["Draught", c.draught_m ? `${fmt(c.draught_m, 1)} m` : null],
-    ["IMO", c.imo], ["MMSI", c.mmsi]], foot: `Port zone: ${p.radius_nm} NM around Malakal Harbor. AIS class A ships only.` });
+    ["Status", c.nav_status], ["Next destination", c.next_destination || c.destination], ["Length", c.length_m ? u.m(c.length_m, 0) : null], ["Draught", c.draught_m ? u.m(c.draught_m) : null],
+    ["IMO", c.imo], ["MMSI", c.mmsi]], foot: `Port zone: ${u.nm(p.radius_nm, 1)} around Malakal Harbor. AIS class A ships only.` });
   if (portTab === "in") {
     if (!p.in_port.length) box.append(h("div", { class: "empty" }, "No commercial ships reporting from Malakal right now."));
     p.in_port.forEach((c) => box.append(row({ icon: "⚓", title: c.name || c.mmsi, meta: [c.type_label || c.category, c.flag].filter(Boolean).join(" · "), right: [`${fmt(c.hours_in_port, 0)} h in port`, h("br"), `since ${palauTime(c.arrived)}`], onclick: () => M.focus(`ship:${c.mmsi}`, 11), tip: callTip(c) })));
   } else if (portTab === "expected") {
     if (!p.expected.length) box.append(h("div", { class: "empty" }, "No ships currently report Palau / Koror / Malakal as their AIS destination."));
     p.expected.forEach((e) => box.append(row({ icon: "⏩", title: e.name || e.mmsi, meta: [e.type_label || e.category, e.flag, `dest "${e.destination}"`].filter(Boolean).join(" · "),
-      right: [`${fmt(e.dist_nm)} NM`, h("br"), e.hours_away_est != null ? `~${fmt(e.hours_away_est, 0)} h away` : e.eta ? `ETA ${e.eta}` : ""],
+      right: [u.nm(e.dist_nm), h("br"), e.hours_away_est != null ? `~${fmt(e.hours_away_est, 0)} h away` : e.eta ? `ETA ${e.eta}` : ""],
       onclick: () => M.focus(`ship:${e.mmsi}`),
-      tip: tt({ title: e.name || e.mmsi, sub: "Heading for Palau (from its AIS destination)", rows: [["Destination", e.destination], ["Reported ETA", e.eta], ["Distance to Malakal", `${fmt(e.dist_nm)} NM`], ["Speed", e.sog != null ? `${fmt(e.sog, 1)} kn` : null], ["Estimate at current speed", e.hours_away_est != null ? `${fmt(e.hours_away_est, 1)} h` : null], ["Type", e.type_label || e.category], ["Flag", e.flag], ["Last report", when(e.last_pos)]], foot: "Crews type the AIS destination by hand, so it can be stale or misspelt." }) })));
+      tip: tt({ title: e.name || e.mmsi, sub: "Heading for Palau (from its AIS destination)", rows: [["Destination", e.destination], ["Reported ETA", e.eta], ["Distance to Malakal", u.nm(e.dist_nm)], ["Speed", e.sog != null ? u.kn(e.sog, 1) : null], ["Estimate at current speed", e.hours_away_est != null ? `${fmt(e.hours_away_est, 1)} h` : null], ["Type", e.type_label || e.category], ["Flag", e.flag], ["Last report", when(e.last_pos)]], foot: "Crews type the AIS destination by hand, so it can be stale or misspelt." }) })));
   } else {
     if (!p.calls.length) box.append(h("div", { class: "empty" }, "No port calls logged yet. The log builds up as the scheduled job runs."));
     p.calls.forEach((c) => box.append(row({ icon: c.departed ? "↗" : "⚓", title: c.name || c.mmsi, meta: [c.type_label || c.category, c.flag].filter(Boolean).join(" · "), right: [palauTime(c.arrived, { hour: undefined, minute: undefined }), h("br"), c.departed ? `${fmt(c.hours_in_port, 0)} h` : "in port"], tip: callTip(c) })));
@@ -105,20 +105,21 @@ export function renderSeaLevel(state) {
   const up = k.upcoming.filter((u) => new Date(u.time) > Date.now() - 6 * 3600000);
   const lab = { king: ["serious", "King tide"], very_high: ["warning", "Very high"], very_low: ["neutral", "Very low"] };
   box.append(h("div", { class: "coral-status" },
-    h("div", { class: "wx-stat", tip: tt({ title: "King-tide threshold", text: `High tides above ${fmt(k.p98_m, 2)} m (top 2% of all high tides, past and next 12 months) count as king tides; above ${fmt(k.p95_m, 2)} m (top 5%) as very high.`, rows: [["Average high tide", `${fmt(k.mean_high_m, 2)} m`], ["Highest in next 12 months", `${fmt(k.year_max.height_m, 2)} m on ${palauTime(k.year_max.time)}`]], foot: "Heights above Mean Lower Low Water (MLLW), Malakal Harbor." }) }, h("div", { class: "l" }, "King tide ≥"), h("div", { class: "v" }, fmt(k.p98_m, 2), h("small", null, " m"))),
+    h("div", { class: "wx-stat", tip: tt({ title: "King-tide threshold", text: `High tides above ${u.m(k.p98_m)} (top 2% of all high tides, past and next 12 months) count as king tides; above ${u.m(k.p95_m)} (top 5%) as very high.`, rows: [["Average high tide", u.m(k.mean_high_m)], ["Highest in next 12 months", `${u.m(k.year_max.height_m)} on ${palauTime(k.year_max.time)}`]], foot: "Heights above Mean Lower Low Water (MLLW), Malakal Harbor." }) }, h("div", { class: "l" }, "King tide ≥"), h("div", { class: "v" }, fmt(mToFt(k.p98_m), 1), h("small", null, " ft"))),
     h("div", { class: "wx-stat", tip: tt({ text: "Number of king or very high tides predicted in the next 30 days." }) }, h("div", { class: "l" }, "High tides, 30 d"), h("div", { class: "v" }, fmt(up.filter((u) => u.level !== "very_low" && new Date(u.time) < Date.now() + 30 * DAY).length)))));
   if (!up.length) box.append(h("div", { class: "empty" }, "No king or very high tides predicted in the next 6 months."));
-  up.slice(0, 14).forEach((u) => {
-    const [lvl, name] = lab[u.level];
-    box.append(row({ icon: u.level === "very_low" ? "⬇" : "🌊", title: `${name} · ${fmt(u.height_m, 2)} m`, meta: palauTime(u.time, { weekday: "short" }) + " Palau", right: pill(lvl, ago(u.time)),
-      tip: tt({ title: `${name}: ${fmt(u.height_m, 2)} m above MLLW`, sub: `${palauTime(u.time, { weekday: "long" })} Palau`, rows: [["vs. average high tide", `${u.height_m - k.mean_high_m > 0 ? "+" : ""}${fmt((u.height_m - k.mean_high_m) * 100)} cm`]],
-        text: u.level === "very_low" ? "Extreme low tide: exposed reef flats, shallow channels may be hard to navigate." : "Higher than usual water: possible coastal flooding in low-lying areas, especially with strong winds, swell or rain.", foot: "Astronomical prediction only; weather can add tens of centimetres." }) }));
+  up.slice(0, 14).forEach((ev) => {
+    const [lvl, name] = lab[ev.level];
+    const diffIn = mToFt(ev.height_m - k.mean_high_m) * 12;
+    box.append(row({ icon: ev.level === "very_low" ? "⬇" : "🌊", title: `${name} · ${u.m(ev.height_m)}`, meta: palauTime(ev.time, { weekday: "short" }) + " Palau", right: pill(lvl, ago(ev.time)),
+      tip: tt({ title: `${name}: ${u.m(ev.height_m)} above MLLW`, sub: `${palauTime(ev.time, { weekday: "long" })} Palau`, rows: [["vs. average high tide", `${diffIn > 0 ? "+" : ""}${fmt(diffIn)} in`]],
+        text: ev.level === "very_low" ? "Extreme low tide: exposed reef flats, shallow channels may be hard to navigate." : "Higher than usual water: possible coastal flooding in low-lying areas, especially with strong winds, swell or rain.", foot: "Astronomical prediction only; weather can add several inches." }) }));
   });
   const o = s.observed;
   if (o?.daily_residual_cm?.length) {
-    lineChart($("chartResidual"), { title: "Sea level vs. tide prediction (daily, cm)", sub: `UH Sea Level Center, Malakal. Data to ${palauTime(o.last_obs, { hour: undefined, minute: undefined })}: these observations arrive ~1–2 months late`,
-      x: o.daily_residual_cm.map((d) => new Date(`${d[0]}T12:00:00Z`)), height: 130, series: [{ name: "Observed minus predicted", values: o.daily_residual_cm.map((d) => d[1]), color: "--s1", area: true }],
-      yFmt: (v) => `${v > 0 ? "+" : ""}${fmt(v)}`, tipTitle: (i) => o.daily_residual_cm[i][0],
+    lineChart($("chartResidual"), { title: "Sea level vs. tide prediction (daily, inches)", sub: `UH Sea Level Center, Malakal. Data to ${palauTime(o.last_obs, { hour: undefined, minute: undefined })}: these observations arrive ~1–2 months late`,
+      x: o.daily_residual_cm.map((d) => new Date(`${d[0]}T12:00:00Z`)), height: 130, series: [{ name: "Observed minus predicted", values: o.daily_residual_cm.map((d) => d[1] / 2.54), color: "--s1", area: true }],
+      yFmt: (v) => `${v > 0 ? "+" : ""}${fmt(v, 1)} in`, tipTitle: (i) => o.daily_residual_cm[i][0],
       tipExtra: () => h("div", { class: "tt-foot" }, "Positive = sea higher than the tide tables predict (e.g. La Niña, storms, seasonal swell).") });
   } else empty($("chartResidual"), "Sea level vs. tide prediction", "Observations unavailable");
 }

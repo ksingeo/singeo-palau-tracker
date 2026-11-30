@@ -118,8 +118,8 @@ def run():
     near = [s for s in storms if s["current"] and s["closest_km"] < 1500]
     return {"ok": len(errors) < 2, "count": len(storms),
             "message": f"{sum(s['current'] and s['near'] for s in storms)} active cyclones within "
-                       f"{TC_WATCH_KM} km, {sum(s['current'] for s in storms)} worldwide"
-                       f"{f' ({len(near)} within 1500 km of Koror)' if near else ''}; {len(tsu)} tsunami bulletins"
+                       f"{TC_WATCH_KM * 0.621371:,.0f} mi, {sum(s['current'] for s in storms)} worldwide"
+                       f"{f' ({len(near)} within 932 mi of Koror)' if near else ''}; {len(tsu)} tsunami bulletins"
                        + (f"; errors: {'; '.join(errors)}" if errors else "")}
 
 

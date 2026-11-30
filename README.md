@@ -63,6 +63,13 @@ The map uses Google Maps (road map, satellite, hybrid and terrain, with Google's
 
 If the key is missing, rejected or Google can't be reached, the map falls back to an open basemap (CARTO / Esri) automatically and the Data sources panel says why. Change the default Google style with `GOOGLE_MAPS.defaultType` in `assets/js/config.js`.
 
+## Units
+
+Everything on the dashboard is shown in US customary units: °F, miles, feet, inches, mph, inHg and square miles. The data files in `data/` keep their source units (°C, metres, kilometres, nautical miles, knots); `assets/js/util.js` (`u`, `toF`, `miText`, …) converts them for display. Two deliberate exceptions:
+
+- The legal limits keep their nautical-mile definitions alongside miles: EEZ 200 nmi (≈ 230 mi) and territorial sea 12 nmi (≈ 13.8 mi).
+- Coral heat stress (Degree Heating Weeks) stays in NOAA's °C-weeks, because NOAA's bleaching alert levels (4 and 8) are defined on that scale.
+
 ## Customising
 
 - **Facebook pages:** edit `FACEBOOK_PAGES` in `assets/js/config.js`, or use **Edit pages** on the dashboard (saved per browser).

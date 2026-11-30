@@ -3,7 +3,7 @@
 /* global L */
 import { MAP } from "./config.js";
 import { setupBasemap } from "./basemap.js";
-import { ago, cssVar, fmt, palauTime, tt, when } from "./util.js";
+import { ago, cssVar, fmt, mphText, palauTime, tt, u, when } from "./util.js";
 import { shipTip, aircraftTip, quakeTip, gfwEventTip, SHIP_COLORS } from "./tips.js";
 
 let map, eezLayer, eezRings = [], layers = {}, registry = new Map(), layerControl;
@@ -38,17 +38,17 @@ export function initMap({ onBasemapStatus } = {}) {
     sst: gibs("GHRSST_L4_MUR_Sea_Surface_Temperature", 7, "png", "MUR sea surface temperature"),
   };
   layerControl = L.control.layers({}, {
-    "EEZ (200 NM)": layers.eez, "Territorial sea (12 NM)": layers.ts, "Maritime boundaries": layers.bounds,
+    "EEZ (200 nmi / 230 mi)": layers.eez, "Territorial sea (12 nmi / 13.8 mi)": layers.ts, "Maritime boundaries": layers.bounds,
     "Places": layers.places, "Ships (AIS)": layers.ships, "Ship tracks": layers.trails,
     "Aircraft": layers.aircraft, "Flight tracks (24 h)": layers.flightTrails, "Earthquakes": layers.quakes,
     "Tropical cyclones": layers.cyclones, "Fishing events (GFW)": layers.gfw, "Fishing effort grid (GFW)": layers.effort,
     "Satellite true colour (NASA)": layers.sat, "Sea surface temp (NASA)": layers.sst,
   }, { collapsed: true, position: "topright" }).addTo(map);
-  L.control.scale({ imperial: false, metric: true }).addTo(map);
+  L.control.scale({ imperial: true, metric: false }).addTo(map);
   setupBasemap(map, layerControl, { dark, onStatus: onBasemapStatus });
 
   const portZone = L.circle([7.330, 134.452], { radius: 4 * 1852, color: cssVar("--s3"), weight: 1, dashArray: "3 4", fillOpacity: 0.04 });
-  bindTip(portZone, () => tt({ title: "Malakal port zone (4 NM)", text: "Commercial (AIS class A) ships inside this circle are counted as in port at Malakal / Koror. See the Port of Malakal panel." }));
+  bindTip(portZone, () => tt({ title: "Malakal port zone (4.6 mi)", text: "Commercial (AIS class A) ships inside this circle are counted as in port at Malakal / Koror. See the Port of Malakal panel." }));
   portZone.addTo(layers.places);
   LANDMARKS.forEach((p) => {
     const m = L.circleMarker(p.pos, { radius: 4, color: cssVar("--surface-1"), weight: 1.5, fillColor: cssVar("--text-secondary"), fillOpacity: 1 });
@@ -71,12 +71,12 @@ export async function loadBoundaries() {
   eezLayer = L.geoJSON(eez, { style: { color: accent, weight: 2, fillColor: accent, fillOpacity: 0.05 } });
   eezLayer.eachLayer((l) => bindTip(l, () => tt({
     title: "Palau Exclusive Economic Zone",
-    rows: [["Area", "≈ 616,000 km²"], ["Limit", "200 nautical miles"], ["Marine sanctuary", "≈ 80% closed to commercial fishing and extraction (Palau National Marine Sanctuary, in force 2020)"], ["Domestic fishing zone", "≈ 20%, reserved for domestic fishing"]],
+    rows: [["Area", "≈ 238,000 sq mi"], ["Limit", "200 nautical miles (≈ 230 statute miles) from the baselines"], ["Marine sanctuary", "≈ 80% closed to commercial fishing and extraction (Palau National Marine Sanctuary, in force 2020)"], ["Domestic fishing zone", "≈ 20%, reserved for domestic fishing"]],
     foot: "Boundary: Marine Regions EEZ v12 (VLIZ, CC-BY 4.0), simplified",
   })));
   eezLayer.addTo(layers.eez);
   const tsl = L.geoJSON(ts, { style: { color: accent, weight: 1.2, dashArray: "4 4", fillOpacity: 0 } });
-  tsl.eachLayer((l) => bindTip(l, () => tt({ title: "Territorial sea (12 NM)", text: "Palau's sovereign waters, measured from its baselines. Foreign vessels have the right of innocent passage only." })));
+  tsl.eachLayer((l) => bindTip(l, () => tt({ title: "Territorial sea (12 nautical miles ≈ 13.8 mi)", text: "Palau's sovereign waters, measured from its baselines. Foreign vessels have the right of innocent passage only." })));
   tsl.addTo(layers.ts);
   L.geoJSON(bd, {
     style: (f) => ({ color: cssVar(f.properties.line_type === "Treaty" ? "--s6" : "--s2"), weight: 2.5, dashArray: f.properties.line_type === "Treaty" ? null : "8 6" }),
@@ -162,7 +162,7 @@ export function setAircraft(list, log = []) {
   for (const f of log) {
     if (!f.positions || f.positions.length < 2) continue;
     const line = L.polyline(f.positions.map((p) => [p[0], p[1]]), { color: cssVar("--s1"), weight: 1.5, opacity: 0.6, dashArray: "3 4" });
-    bindTip(line, () => tt({ title: f.callsign || f.reg || f.hex, sub: "Flight track, last 24 h", rows: [["Type", f.desc || f.type], ["First seen", when(f.first_seen)], ["Last seen", when(f.last_seen)], ["Closest to ROR", f.min_dist_nm != null ? `${fmt(f.min_dist_nm)} NM` : null]] }));
+    bindTip(line, () => tt({ title: f.callsign || f.reg || f.hex, sub: "Flight track, last 24 h", rows: [["Type", f.desc || f.type], ["First seen", when(f.first_seen)], ["Last seen", when(f.last_seen)], ["Closest to ROR", f.min_dist_nm != null ? u.nm(f.min_dist_nm) : null]] }));
     line.addTo(layers.flightTrails);
   }
 }
@@ -207,7 +207,7 @@ export function setCyclones(storms) {
 export function cycloneTip(st) {
   return tt({
     title: st.title || st.name, sub: `${st.alert} alert · ${st.current ? "active" : "ended"}`,
-    rows: [["Intensity", st.severity], ["Distance to Koror", `${fmt(st.dist_koror_km)} km`], ["Closest track point", `${fmt(st.closest_km)} km from Koror`], ["Affected", st.countries && st.countries.length ? st.countries.join(", ") : "Offshore"], ["Period", `${palauTime(st.from)} → ${palauTime(st.to)}`], ["Updated", st.modified ? ago(st.modified) : null]],
+    rows: [["Intensity", mphText(st.severity)], ["Distance to Koror", u.km(st.dist_koror_km)], ["Closest track point", `${u.km(st.closest_km)} from Koror`], ["Affected", st.countries && st.countries.length ? st.countries.join(", ") : "Offshore"], ["Period", `${palauTime(st.from)} → ${palauTime(st.to)}`], ["Updated", st.modified ? ago(st.modified) : null]],
     foot: "GDACS (EU JRC / UN OCHA). Click a list entry for the full report.",
   });
 }

@@ -1,5 +1,5 @@
 // Tooltip builders shared by the map and the lists.
-import { ago, compass, cssVar, fmt, h, haversineKm, kmToNm, KOROR, palauTime, tt, utcTime, when } from "./util.js";
+import { ago, compass, cssVar, fmt, h, haversineKm, KOROR, miText, palauTime, tt, u, utcTime, when } from "./util.js";
 
 const SHIP_VARS = {
   "Cargo": "--s1", "Fishing": "--s2", "Passenger": "--s3", "Tug & service": "--s4",
@@ -12,21 +12,21 @@ export const shipVar = (cat) => SHIP_VARS[cat] || "--text-faint";
 const links = (...pairs) => h("div", { class: "tt-foot" }, pairs.filter(Boolean).map(([t]) => t).join(" · "));
 
 export function shipTip(s) {
-  const size = s.length_m ? `${fmt(s.length_m)} × ${fmt(s.beam_m || 0)} m` : null;
+  const size = s.length_m ? `${u.m(s.length_m, 0).replace(" ft", "")} × ${u.m(s.beam_m || 0, 0)}` : null;
   return tt({
     title: s.name || `MMSI ${s.mmsi}`,
     sub: [s.type_label || s.category, s.flag ? `${s.flag} flag` : null, s.class ? `AIS class ${s.class}` : null].filter(Boolean).join(" · "),
     rows: [
       ["MMSI", s.mmsi], ["IMO", s.imo], ["Call sign", s.callsign],
       ["Status", s.nav_status_label],
-      ["Speed", s.sog != null ? `${fmt(s.sog, 1)} kn` : null],
+      ["Speed", s.sog != null ? u.kn(s.sog, 1) : null],
       ["Course", s.cog != null ? compass(s.cog) : null],
       ["Heading", s.heading != null ? compass(s.heading) : null],
       ["Destination", s.destination], ["ETA", s.eta],
-      ["Size", size], ["Draught", s.draught_m ? `${fmt(s.draught_m, 1)} m` : null],
+      ["Size", size], ["Draught", s.draught_m ? u.m(s.draught_m) : null],
       ["Position", `${s.lat.toFixed(3)}°, ${s.lon.toFixed(3)}°`],
       ["Zone", s.in_territorial_sea ? "Palau territorial sea / internal waters" : s.in_eez ? "Inside Palau EEZ" : "Outside Palau EEZ"],
-      ["From Koror", s.dist_koror_nm != null ? `${fmt(s.dist_koror_nm)} NM` : null],
+      ["From Koror", s.dist_koror_nm != null ? u.nm(s.dist_koror_nm) : null],
       ["Last report", s.last_pos ? when(s.last_pos) : null],
       ["First seen", s.first_seen ? ago(s.first_seen) : null],
     ],
@@ -47,10 +47,10 @@ export function aircraftTip(a) {
     sub: [a.desc || a.type, a.operator, a.reg].filter(Boolean).join(" · "),
     rows: [
       ["Altitude", alt], ["Vertical", vr],
-      ["Ground speed", a.gs_kt != null ? `${fmt(a.gs_kt)} kn` : null],
+      ["Ground speed", a.gs_kt != null ? u.kn(a.gs_kt) : null],
       ["Track", a.track != null ? compass(a.track) : null],
       ["Squawk", a.squawk], ["ICAO hex", a.hex], ["Category", a.category],
-      ["From ROR airport", a.dist_ror_nm != null ? `${fmt(a.dist_ror_nm)} NM, bearing ${fmt(a.bearing_from_ror)}°` : null],
+      ["From ROR airport", a.dist_ror_nm != null ? `${u.nm(a.dist_ror_nm)}, bearing ${fmt(a.bearing_from_ror)}°` : null],
       ["Airspace", a.in_eez ? "Over Palau EEZ" : "Outside Palau EEZ"],
       ["Heading for ROR?", a.inbound_ror ? "Likely: pointed at ROR and/or descending" : null],
       ["Seen", a.seen_s != null ? `${fmt(a.seen_s)} s before snapshot` : null],
@@ -68,11 +68,11 @@ export function quakeTip(f) {
   if (p.tsunami) warn.push("USGS tsunami flag set: check the tsunami bulletins");
   if (p.alert) warn.push(`PAGER alert: ${p.alert}`);
   return tt({
-    title: `M ${fmt(p.mag, 1)} · ${p.place || "Earthquake"}`,
+    title: `M ${fmt(p.mag, 1)} · ${miText(p.place) || "Earthquake"}`,
     rows: [
       ["Time", `${palauTime(p.time)} Palau (${utcTime(p.time)})`], ["", ago(p.time)],
-      ["Depth", `${fmt(depth)} km (${depth < 70 ? "shallow" : depth < 300 ? "intermediate" : "deep"})`],
-      ["From Koror", `${fmt(d)} km (${fmt(kmToNm(d))} NM)`],
+      ["Depth", `${u.km(depth)} (${depth < 70 ? "shallow" : depth < 300 ? "intermediate" : "deep"})`],
+      ["From Koror", u.km(d)],
       ["Magnitude type", p.magType], ["Felt reports", p.felt], ["Status", p.status],
     ],
     warn, foot: "USGS. Click to open the event page.",
@@ -87,13 +87,13 @@ export function gfwEventTip(e) {
   const rows = [
     ["Vessel", v.name], ["Flag", v.flag], ["MMSI", v.mmsi], ["Vessel type", v.type],
     ["Start", e.start ? `${palauTime(e.start)} Palau` : null], ["Duration", hours != null ? `${fmt(hours, 1)} h` : null],
-    ["From shore", e.dist_shore_km != null ? `${fmt(e.dist_shore_km)} km` : null],
+    ["From shore", e.dist_shore_km != null ? u.km(e.dist_shore_km) : null],
   ];
-  if (e.type === "fishing") rows.push(["Distance", d.distance_km != null ? `${fmt(d.distance_km, 1)} km` : null], ["Avg speed", d.avg_speed_kn != null ? `${fmt(d.avg_speed_kn, 1)} kn` : null], ["Authorisation", d.authorization]);
-  if (e.type === "encounter" && d.other_vessel) rows.push(["With", [d.other_vessel.name, d.other_vessel.flag, d.other_vessel.type].filter(Boolean).join(" · ")], ["Median distance", d.median_distance_km != null ? `${fmt(d.median_distance_km, 2)} km` : null]);
-  if (e.type === "loitering") rows.push(["Loitering", d.hours != null ? `${fmt(d.hours, 1)} h` : null], ["Avg speed", d.avg_speed_kn != null ? `${fmt(d.avg_speed_kn, 1)} kn` : null]);
+  if (e.type === "fishing") rows.push(["Distance", d.distance_km != null ? u.km(d.distance_km, 1) : null], ["Avg speed", d.avg_speed_kn != null ? u.kn(d.avg_speed_kn, 1) : null], ["Authorisation", d.authorization]);
+  if (e.type === "encounter" && d.other_vessel) rows.push(["With", [d.other_vessel.name, d.other_vessel.flag, d.other_vessel.type].filter(Boolean).join(" · ")], ["Median distance", d.median_distance_km != null ? u.km(d.median_distance_km, 2) : null]);
+  if (e.type === "loitering") rows.push(["Loitering", d.hours != null ? `${fmt(d.hours, 1)} h` : null], ["Avg speed", d.avg_speed_kn != null ? u.kn(d.avg_speed_kn, 1) : null]);
   if (e.type === "port_visit") rows.push(["Port", d.port]);
-  if (e.type === "gap") rows.push(["Gap", d.hours != null ? `${fmt(d.hours, 1)} h` : null], ["Gap distance", d.distance_km != null ? `${fmt(d.distance_km)} km` : null], ["Likely intentional", d.intentional_disabling == null ? null : d.intentional_disabling ? "Yes" : "No"]);
+  if (e.type === "gap") rows.push(["Gap", d.hours != null ? `${fmt(d.hours, 1)} h` : null], ["Gap distance", d.distance_km != null ? u.km(d.distance_km) : null], ["Likely intentional", d.intentional_disabling == null ? null : d.intentional_disabling ? "Yes" : "No"]);
   return tt({ title: gfwLabel(e.type), sub: "Global Fishing Watch event in Palau's EEZ", rows,
     warn: d.potential_risk ? ["GFW marks this event as potential risk"] : null,
     foot: "GFW data lags real time by about 3–5 days." });
