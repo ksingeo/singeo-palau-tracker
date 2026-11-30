@@ -2,6 +2,7 @@
 // fishing events and satellite layers, every feature with a hover tooltip.
 /* global L */
 import { MAP } from "./config.js";
+import { setupBasemap } from "./basemap.js";
 import { ago, cssVar, fmt, palauTime, tt, when } from "./util.js";
 import { shipTip, aircraftTip, quakeTip, gfwEventTip, SHIP_COLORS } from "./tips.js";
 
@@ -22,15 +23,9 @@ const LANDMARKS = [
   { name: "Helen Reef", pos: [2.93, 131.80], text: "Remote reef and lagoon in Hatohobei State, a protected area and a long-standing hotspot for illegal fishing." },
 ];
 
-export function initMap() {
+export function initMap({ onBasemapStatus } = {}) {
   map = L.map("map", { zoomControl: true, worldCopyJump: true, preferCanvas: false }).setView(MAP.center, MAP.zoom);
   const dark = matchTheme() === "dark";
-  const base = {
-    "Map (theme)": L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? "dark_all" : "light_all"}/{z}/{x}/{y}{r}.png`, { attribution: "© OpenStreetMap contributors © CARTO", subdomains: "abcd", maxZoom: 19 }),
-    "Satellite (Esri)": L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "Imagery © Esri, Maxar, Earthstar Geographics", maxZoom: 18 }),
-    "OpenStreetMap": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap contributors", maxZoom: 19 }),
-  };
-  base["Map (theme)"].addTo(map);
   const day = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const gibs = (layer, lvl, ext, name) => L.tileLayer(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${layer}/default/${day}/GoogleMapsCompatible_Level${lvl}/{z}/{y}/{x}.${ext}`, { attribution: `NASA GIBS ${name} (${day})`, maxNativeZoom: lvl, maxZoom: 12, opacity: 0.85 });
 
@@ -42,7 +37,7 @@ export function initMap() {
     sat: gibs("VIIRS_SNPP_CorrectedReflectance_TrueColor", 9, "jpg", "VIIRS true colour"),
     sst: gibs("GHRSST_L4_MUR_Sea_Surface_Temperature", 7, "png", "MUR sea surface temperature"),
   };
-  layerControl = L.control.layers(base, {
+  layerControl = L.control.layers({}, {
     "EEZ (200 NM)": layers.eez, "Territorial sea (12 NM)": layers.ts, "Maritime boundaries": layers.bounds,
     "Places": layers.places, "Ships (AIS)": layers.ships, "Ship tracks": layers.trails,
     "Aircraft": layers.aircraft, "Flight tracks (24 h)": layers.flightTrails, "Earthquakes": layers.quakes,
@@ -50,6 +45,7 @@ export function initMap() {
     "Satellite true colour (NASA)": layers.sat, "Sea surface temp (NASA)": layers.sst,
   }, { collapsed: true, position: "topright" }).addTo(map);
   L.control.scale({ imperial: false, metric: true }).addTo(map);
+  setupBasemap(map, layerControl, { dark, onStatus: onBasemapStatus });
 
   const portZone = L.circle([7.330, 134.452], { radius: 4 * 1852, color: cssVar("--s3"), weight: 1, dashArray: "3 4", fillOpacity: 0.04 });
   bindTip(portZone, () => tt({ title: "Malakal port zone (4 NM)", text: "Commercial (AIS class A) ships inside this circle are counted as in port at Malakal / Koror. See the Port of Malakal panel." }));

@@ -50,10 +50,15 @@ jobs:
         run: python scripts/update_all.py
 
       - name: Assemble site
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         run: |
           mkdir -p _site
           cp -r index.html assets data _site/
           touch _site/.nojekyll
+          # The Maps JavaScript API key is public by design (it runs in the browser);
+          # protect it with an HTTP-referrer restriction in Google Cloud.
+          python -c "import json, os; json.dump({'googleMapsApiKey': os.environ.get('GOOGLE_MAPS_API_KEY', '')}, open('_site/data/site-config.json', 'w'))"
 
       - uses: actions/upload-pages-artifact@v3
         with:

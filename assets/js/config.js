@@ -43,3 +43,9 @@ export const EMBEDS = {
 // number, or part of the ship's name. Viewers can add their own in the
 // dashboard; for a list shared across devices, edit assets/watchlist.json.
 export const WATCHLIST_DEFAULTS = [];
+
+// Google Maps basemap. On GitHub Pages the key comes from the GOOGLE_MAPS_API_KEY
+// repository secret (written to data/site-config.json at deploy time). For a
+// local preview you can paste a key here instead; don't commit it.
+// defaultType: "Google Maps", "Google Satellite", "Google Hybrid" or "Google Terrain".
+export const GOOGLE_MAPS = { apiKey: "", defaultType: "Google Maps" };

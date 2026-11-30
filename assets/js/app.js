@@ -18,7 +18,7 @@ async function boot() {
   initTooltips();
   setupHeader();
   setupTabs();
-  M.initMap();
+  M.initMap({ onBasemapStatus: (ok, msg, configured) => { clientStatus("basemap", "Google Maps basemap", ok, msg, configured); renderStatus(); } });
   try { await M.loadBoundaries(); } catch (e) { console.warn("boundaries", e); }
   setupLegend();
   setupFacebook();
@@ -115,7 +115,7 @@ async function loadClient() {
     try { fn(); } catch (e) { console.error(fn.name, e); }
   }
 }
-function clientStatus(key, label, ok, message) { state.client[key] = { label, ok, message, checked: new Date().toISOString() }; }
+function clientStatus(key, label, ok, message, configured = true) { state.client[key] = { label, ok, message, configured, checked: new Date().toISOString() }; }
 
 function renderFreshness() {
   const el = $("freshness"), st = state.status;
@@ -567,7 +567,8 @@ function setupEmbeds() {
 
 /* ================================================================= status */
 const HINTS = { ships: "Needs the AISSTREAM_API_KEY repository secret.", gfw: "Needs the GFW_TOKEN repository secret.",
-  airport: "Needs the AERODATABOX_API_KEY repository secret (RapidAPI).", policy: "Add the DATA_GOV_API_KEY secret (free at api.data.gov) to avoid DEMO_KEY limits." };
+  airport: "Needs the AERODATABOX_API_KEY repository secret (RapidAPI).",
+  basemap: "Add the GOOGLE_MAPS_API_KEY repository secret (Maps JavaScript API key, restricted to your site).", policy: "Add the DATA_GOV_API_KEY secret (free at api.data.gov) to avoid DEMO_KEY limits." };
 function renderStatus() {
   const grid = clear($("statusGrid"));
   const items = [...Object.entries(state.status?.sources || {}).map(([k, v]) => ({ key: k, ...v, where: "Server (GitHub Action)" })),

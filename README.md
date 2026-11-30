@@ -37,6 +37,7 @@ to see its details.
    - `GFW_TOKEN`: request a non-commercial token at <https://globalfishingwatch.org/our-apis/tokens> (fishing activity).
 
    - `AERODATABOX_API_KEY`: subscribe to the free Basic plan of [AeroDataBox on RapidAPI](https://rapidapi.com/aedbx-aedbx/api/aerodatabox) and copy your RapidAPI key (airport board).
+   - `GOOGLE_MAPS_API_KEY`: Google Maps basemap (see below). Without it the map uses an open basemap.
    - `DATA_GOV_API_KEY`: free at <https://api.data.gov/signup/> (Congress bills and their status; without it a shared, heavily rate-limited demo key is used).
 
    Without them the dashboard still works and shows set-up hints in those panels.
@@ -46,6 +47,21 @@ to see its details.
 > The site is public (it's a public repo on GitHub Pages). It contains only public data. Your API keys stay in GitHub secrets and are never published.
 
 > GitHub pauses scheduled workflows in a repo with no activity for 60 days. If the data stops updating, re-enable the workflow on the Actions tab.
+
+## Google Maps basemap
+
+The map uses Google Maps (road map, satellite, hybrid and terrain, with Google's night style in dark theme) through the official Maps JavaScript API. The ships, aircraft, boundaries and other layers are drawn on top with Leaflet, so all hover details work the same.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project and attach a billing account. Google requires billing for Maps, and its monthly free allowance normally covers a personal dashboard (check current pricing).
+2. **APIs & Services → Library → Maps JavaScript API → Enable.**
+3. **APIs & Services → Credentials → Create credentials → API key**, then edit the key:
+   - **Application restrictions → Websites:** `https://ksingeo.github.io/singeo-palau-tracker/*` (plus `http://localhost:8000/*` if you preview locally).
+   - **API restrictions → Restrict key → Maps JavaScript API.**
+4. Add the key as the repository secret `GOOGLE_MAPS_API_KEY` and re-run the workflow.
+
+> A Maps JavaScript API key is always visible in the page's code; that's how Google designed it. The website restriction in step 3 stops anyone else from using it.
+
+If the key is missing, rejected or Google can't be reached, the map falls back to an open basemap (CARTO / Esri) automatically and the Data sources panel says why. Change the default Google style with `GOOGLE_MAPS.defaultType` in `assets/js/config.js`.
 
 ## Customising
 
