@@ -138,7 +138,7 @@ def enrich(s):
     reasons = []
     if s.get("in_eez") and cat == "Fishing":
         reasons.append("Fishing vessel inside Palau's EEZ"
-                       + ("" if s.get("in_territorial_sea") else " (outside the 12 NM territorial sea)"))
+                       + ("" if s.get("in_territorial_sea") else " (outside the 13.8 mi / 12-nautical-mile territorial sea)"))
     if s.get("in_eez") and s.get("nav_status") == 7 and cat != "Fishing":
         reasons.append("Reports 'engaged in fishing' inside the EEZ")
     if cat == "Government & military":

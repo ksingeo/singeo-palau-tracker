@@ -172,3 +172,30 @@ export function pill(level, label) {
   const icon = { good: "✓", warning: "!", serious: "▲", critical: "✖", neutral: "•" }[level] || "•";
   return h("span", { class: `pill ${level}` }, icon, " ", label);
 }
+
+/* ------------------------------------------------------------------ imperial display units
+ * Data files keep their source units (°C, m, km, NM, knots). Everything shown
+ * on the dashboard is converted here to US customary units. */
+export const toF = (c) => (c == null || isNaN(c) ? null : (c * 9) / 5 + 32);
+export const dF = (dc) => (dc == null || isNaN(dc) ? null : dc * 1.8);          // a temperature difference
+export const kmToMi = (km) => km * 0.621371;
+export const nmToMi = (nm) => nm * 1.150779;
+export const mToFt = (m) => m * 3.28084;
+export const knToMph = (kn) => kn * 1.150779;
+export const kmhToMph = (k) => k * 0.621371;
+export const hPaToInHg = (h) => h * 0.02953;
+const signed = (v, d) => `${v > 0 ? "+" : ""}${fmt(v, d)}`;
+export const u = {
+  F: (c, d = 0) => (c == null ? "–" : `${fmt(toF(c), d)} °F`),
+  dF: (c, d = 1) => (c == null ? "–" : `${signed(dF(c), d)} °F`),
+  km: (km, d = 0) => (km == null ? "–" : `${fmt(kmToMi(km), d)} mi`),
+  nm: (nm, d = 0) => (nm == null ? "–" : `${fmt(nmToMi(nm), d)} mi`),
+  m: (m, d = 1) => (m == null ? "–" : `${fmt(mToFt(m), d)} ft`),
+  mSigned: (m, d = 1) => (m == null ? "–" : `${signed(mToFt(m), d)} ft`),
+  kn: (kn, d = 0) => (kn == null ? "–" : `${fmt(knToMph(kn), d)} mph`),
+  inHg: (h) => (h == null ? "–" : `${fmt(hPaToInHg(h), 2)} inHg`),
+};
+/** Rewrite "63 km/h" inside source text (e.g. GDACS severity) as mph. */
+export const mphText = (s) => (s ? s.replace(/(\d+(?:\.\d+)?)\s*km\/h/g, (_, v) => `${fmt(kmhToMph(+v))} mph`) : s);
+/** Rewrite "170 km NW of Tobelo" inside source text (e.g. USGS place names) as miles. */
+export const miText = (s) => (s ? s.replace(/(\d+(?:\.\d+)?)\s*km\b/g, (_, v) => `${fmt(kmToMi(+v))} mi`) : s);

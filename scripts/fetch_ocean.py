@@ -44,7 +44,8 @@ def run():
     write_json("ocean.json", out)
     lt = out["latest"] or {}
     return {"ok": bool(rows), "count": len(rows),
-            "message": f"{lt.get('date')}: SST {lt.get('sst_c')} °C, DHW {lt.get('dhw')}, {lt.get('baa_label')}"}
+            "message": f"{lt.get('date')}: SST {lt['sst_c'] * 9 / 5 + 32:.1f} °F, DHW {lt.get('dhw'):.1f} °C-weeks, "
+                       f"{lt.get('baa_label')}" if lt else "No data"}
 
 
 if __name__ == "__main__":
